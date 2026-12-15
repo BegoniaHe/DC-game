@@ -1,0 +1,6 @@
+{
+  "name": "夜巡模拟器",
+  "description": "竖屏单手像素飞行躲避游戏，支持8位义警角色、多套障碍与背景皮肤、四档难度与自定义素材上传。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

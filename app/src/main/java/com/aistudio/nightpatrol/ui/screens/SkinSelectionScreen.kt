@@ -3,8 +3,9 @@ package com.aistudio.nightpatrol.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,9 +45,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -54,12 +53,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.nightpatrol.R
-import com.aistudio.nightpatrol.media.BitmapLoader
 import com.aistudio.nightpatrol.media.CustomAssetSlot
 import com.aistudio.nightpatrol.media.ImageValidationResult
 import com.aistudio.nightpatrol.model.AppSettingsState
@@ -96,7 +92,9 @@ import com.aistudio.nightpatrol.ui.theme.NightOnGold
 import com.aistudio.nightpatrol.ui.theme.NightSurfaceDeep
 import com.aistudio.nightpatrol.viewmodel.PendingImageUpload
 import kotlinx.coroutines.flow.drop
-import kotlin.math.roundToInt
+
+/** Cross-fade length when the highlighted skin card changes. */
+private const val SKIN_SELECT_TRANSITION_MS = 140
 
 @Composable
 fun SkinSelectionScreen(
@@ -674,7 +672,6 @@ private fun BackgroundGridContent(
     onSelectPreview: (String) -> Unit,
     onUploadBg: () -> Unit,
 ) {
-    val resources = LocalResources.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackgroundSkin.builtIns.chunked(columns).forEach { rowItems ->
             Row(
@@ -682,10 +679,6 @@ private fun BackgroundGridContent(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 rowItems.forEach { bg ->
-                    val bmp =
-                        remember(bg.resId, resources) {
-                            BitmapLoader.loadDrawable(resources, bg.resId)
-                        }
                     SkinGridCard(
                         name = bg.displayName(),
                         isSelected = previewId == bg.id,
@@ -695,20 +688,11 @@ private fun BackgroundGridContent(
                                 .weight(1f)
                                 .testTag("bg_card_${bg.id}"),
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawImage(
-                                image = bmp,
-                                srcOffset = IntOffset.Zero,
-                                srcSize = IntSize(bmp.width, bmp.height),
-                                dstOffset = IntOffset.Zero,
-                                dstSize =
-                                    IntSize(
-                                        size.width.roundToInt().coerceAtLeast(1),
-                                        size.height.roundToInt().coerceAtLeast(1),
-                                    ),
-                                filterQuality = FilterQuality.None,
-                            )
-                        }
+                        PixelBackgroundBackdrop(
+                            backgroundSkin = bg,
+                            modifier = Modifier.fillMaxSize(),
+                            scrimAlpha = 0f,
+                        )
                     }
                 }
                 repeat(columns - rowItems.size) {
@@ -794,13 +778,31 @@ private fun SkinGridCard(
     modifier: Modifier = Modifier,
     artContent: @Composable () -> Unit,
 ) {
+    val backgroundColor by
+        animateColorAsState(
+            targetValue = if (isSelected) NightCardRaised else NightCard,
+            animationSpec = tween(SKIN_SELECT_TRANSITION_MS),
+            label = "skinCardBackground",
+        )
+    val borderColor by
+        animateColorAsState(
+            targetValue = if (isSelected) NightGoldFrame else NightBorder,
+            animationSpec = tween(SKIN_SELECT_TRANSITION_MS),
+            label = "skinCardBorder",
+        )
+    val badgeColor by
+        animateColorAsState(
+            targetValue = if (isSelected) NightGold else NightInput,
+            animationSpec = tween(SKIN_SELECT_TRANSITION_MS),
+            label = "skinCardBadge",
+        )
     Box(
         modifier =
             modifier
-                .background(if (isSelected) NightCardRaised else NightCard)
+                .background(backgroundColor)
                 .border(
                     width = if (isSelected) 2.dp else 1.dp,
-                    color = if (isSelected) NightGoldFrame else NightBorder,
+                    color = borderColor,
                 ).clickable(role = Role.Button, onClick = onClick)
                 .padding(if (isSelected) 7.dp else 8.dp),
     ) {
@@ -835,7 +837,7 @@ private fun SkinGridCard(
                     .align(Alignment.TopEnd)
                     .padding(4.dp)
                     .size(22.dp)
-                    .background(if (isSelected) NightGold else NightInput)
+                    .background(badgeColor)
                     .then(
                         if (isSelected) Modifier else Modifier.border(1.dp, NightBorder),
                     ),

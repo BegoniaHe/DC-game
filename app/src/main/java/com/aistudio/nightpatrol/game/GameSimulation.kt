@@ -56,6 +56,38 @@ object GameConstants {
     const val BIRD_DRAW_SIZE = 54f
     const val BIRD_HITBOX_HALF = 14f
 
+    /** Y of the bird's centre while it rests on the bottom edge of the stage. */
+    const val BIRD_FLOOR_Y = VIRTUAL_HEIGHT - BIRD_HITBOX_HALF
+
+    /**
+     * Extra gravity factor applied after a crash. The stronger pull makes the bird drop to the
+     * floor quickly instead of floating where it hit.
+     */
+    const val DEATH_FALL_GRAVITY_MULTIPLIER = 3.5f
+
+    /** Terminal fall speed in virtual units per 60 Hz frame, shared by live play and the crash. */
+    const val MAX_FALL_SPEED = 12f
+
+    // --- Bird pitch -------------------------------------------------------------------------
+    // Pitching lives in the simulation rather than the renderer: it has to advance with the
+    // simulation clock so it stays frame-rate independent, and keeping it here makes it testable.
+    // Positive degrees point the nose down.
+
+    /** Pitch right after a flap, i.e. the strongest nose-up the sprite ever shows. */
+    const val FLAP_TILT_DEGREES = -28f
+
+    /** Pitch at terminal fall speed. */
+    const val FALLING_TILT_DEGREES = 78f
+
+    /** Pitch the bird settles on once the run is over. */
+    const val DEATH_TILT_DEGREES = 90f
+
+    /** Pitch speed in degrees per 60 Hz frame while flying (~144°/s). */
+    const val TILT_DEGREES_PER_FRAME = 2.4f
+
+    /** Faster pitch once the bird is already dropping into its death pose. */
+    const val DEATH_TILT_DEGREES_PER_FRAME = 5.5f
+
     const val GAP_MARGIN_TOP = 84f
     const val GAP_MARGIN_BOTTOM = 84f
     const val SCREEN_SHAKE_DURATION_MS = 260f
@@ -89,6 +121,10 @@ class FlappyGameSimulation(
     var velocityY: Float = 0f
         private set
 
+    /** Sprite pitch in degrees, positive = nose down. Purely visual, but advanced per step. */
+    var birdTiltDegrees: Float = 0f
+        private set
+
     var bgScrollVirtualPx: Float = 0f
         private set
 
@@ -99,6 +135,23 @@ class FlappyGameSimulation(
 
     private val mutablePipes = mutableListOf<PipePair>()
 
+    /**
+     * Largest vertical jump between consecutive gap centres this difficulty may generate.
+     *
+     * A player who re-flaps every [COMFORT_TAP_INTERVAL_FRAMES] frames climbs at
+     * `|flapForce| - gravity * interval / 2` per frame. Spread over the flight between two pipe
+     * centres that gives the reachable distance; the generated layout keeps well inside it so no
+     * transition is ever a pixel-perfect demand.
+     */
+    private val maxGapCenterDelta: Float =
+        run {
+            val framesBetweenPipes = GameConstants.PIPE_SPAWN_SPACING / difficulty.obstacleSpeed
+            val climbPerFrame =
+                -difficulty.flapForce -
+                    difficulty.gravity * COMFORT_TAP_INTERVAL_FRAMES / 2f
+            framesBetweenPipes * climbPerFrame * GAP_DELTA_SAFETY_FACTOR
+        }
+
     /** Active obstacles, ordered from leftmost to rightmost. */
     val pipes: List<PipePair> get() = mutablePipes
 
@@ -108,6 +161,7 @@ class FlappyGameSimulation(
         birdX = (virtualWidth * BIRD_START_WIDTH_RATIO).coerceIn(BIRD_START_MIN_X, BIRD_START_MAX_X)
         birdY = GameConstants.VIRTUAL_HEIGHT * SPAWN_HEIGHT_RATIO
         velocityY = 0f
+        birdTiltDegrees = 0f
         mutablePipes.clear()
         shakeElapsedMs = GameConstants.SCREEN_SHAKE_DURATION_MS
     }
@@ -117,12 +171,14 @@ class FlappyGameSimulation(
             GamePhase.READY -> {
                 phase = GamePhase.PLAYING
                 velocityY = difficulty.flapForce
+                birdTiltDegrees = GameConstants.FLAP_TILT_DEGREES
                 spawnInitialPipes(virtualWidth)
                 TapOutcome.FLAPPED
             }
 
             GamePhase.PLAYING -> {
                 velocityY = difficulty.flapForce
+                birdTiltDegrees = GameConstants.FLAP_TILT_DEGREES
                 TapOutcome.FLAPPED
             }
 
@@ -142,12 +198,23 @@ class FlappyGameSimulation(
         val gap = difficulty.gapHeightPx
         val minCenter = GameConstants.GAP_MARGIN_TOP + gap / 2f
         val maxCenter = GameConstants.VIRTUAL_HEIGHT - GameConstants.GAP_MARGIN_BOTTOM - gap / 2f
-        val center =
+        var center =
             if (maxCenter > minCenter) {
                 minCenter + random.nextFloat() * (maxCenter - minCenter)
             } else {
                 GameConstants.VIRTUAL_HEIGHT / 2f
             }
+        // Keep the step from the previous gap inside comfortable reach (see [maxGapCenterDelta]).
+        val previousCenter =
+            mutablePipes.lastOrNull()?.let { (it.gapTopY + it.gapBottomY) / 2f }
+        if (previousCenter != null) {
+            center =
+                center
+                    .coerceIn(
+                        previousCenter - maxGapCenterDelta,
+                        previousCenter + maxGapCenterDelta,
+                    ).coerceIn(minCenter, maxCenter)
+        }
         return PipePair(
             id = nextPipeId++,
             x = x,
@@ -181,21 +248,56 @@ class FlappyGameSimulation(
 
             GamePhase.PLAYING -> {
                 bgScrollVirtualPx += backgroundScrollStep(dtFrames)
-                velocityY += difficulty.gravity * dtFrames
+                velocityY =
+                    (velocityY + difficulty.gravity * dtFrames)
+                        .coerceAtMost(GameConstants.MAX_FALL_SPEED)
                 birdY += velocityY * dtFrames
+                // The top edge is a wall, not a hazard: a run only ends on a pipe or the floor,
+                // so panicked tapping cannot kill the player against the ceiling.
+                if (birdY < GameConstants.BIRD_HITBOX_HALF) {
+                    birdY = GameConstants.BIRD_HITBOX_HALF
+                    if (velocityY < 0f) velocityY = 0f
+                }
+                birdTiltDegrees = pitchTowards(birdTiltDegrees, velocityY, dtFrames)
 
                 scoredNow = advancePipes(dtFrames)
                 trimAndSpawnPipes(virtualWidth)
 
                 if (checkCollision()) {
                     phase = GamePhase.GAME_OVER
+                    // Keep the bird inside the stage so the crash pose never clips off-screen.
+                    birdY =
+                        birdY.coerceIn(
+                            GameConstants.BIRD_HITBOX_HALF,
+                            GameConstants.BIRD_FLOOR_Y,
+                        )
                     shakeElapsedMs = 0f
                     collidedNow = true
                 }
             }
 
             GamePhase.GAME_OVER -> {
-                Unit
+                // Pipes, score and backdrop stay frozen; only the bird keeps moving so it drops
+                // to the floor and comes to rest there.
+                if (birdY < GameConstants.BIRD_FLOOR_Y) {
+                    velocityY =
+                        (
+                            velocityY +
+                                difficulty.gravity *
+                                GameConstants.DEATH_FALL_GRAVITY_MULTIPLIER * dtFrames
+                        ).coerceAtMost(GameConstants.MAX_FALL_SPEED)
+                    birdY = (birdY + velocityY * dtFrames).coerceAtMost(GameConstants.BIRD_FLOOR_Y)
+                }
+                if (birdY >= GameConstants.BIRD_FLOOR_Y) {
+                    birdY = GameConstants.BIRD_FLOOR_Y
+                    velocityY = 0f
+                }
+                birdTiltDegrees =
+                    moveTowards(
+                        current = birdTiltDegrees,
+                        target = GameConstants.DEATH_TILT_DEGREES,
+                        maxDelta = GameConstants.DEATH_TILT_DEGREES_PER_FRAME * dtFrames,
+                    )
             }
         }
 
@@ -204,6 +306,43 @@ class FlappyGameSimulation(
 
     private fun backgroundScrollStep(dtFrames: Float): Float =
         difficulty.obstacleSpeed * GameConstants.BACKGROUND_SCROLL_FACTOR * dtFrames
+
+    /**
+     * Rotates the sprite toward the pitch that matches the current vertical speed: full nose-up
+     * while climbing, easing to nose-down as the fall approaches [GameConstants.MAX_FALL_SPEED].
+     * Rotation itself is rate limited so a flap snaps the nose up instead of teleporting it.
+     */
+    private fun pitchTowards(
+        current: Float,
+        velocityY: Float,
+        dtFrames: Float,
+    ): Float {
+        val target =
+            if (velocityY <= 0f) {
+                GameConstants.FLAP_TILT_DEGREES
+            } else {
+                val fall = (velocityY / GameConstants.MAX_FALL_SPEED).coerceIn(0f, 1f)
+                GameConstants.FLAP_TILT_DEGREES +
+                    (GameConstants.FALLING_TILT_DEGREES - GameConstants.FLAP_TILT_DEGREES) * fall
+            }
+        return moveTowards(
+            current = current,
+            target = target,
+            maxDelta = GameConstants.TILT_DEGREES_PER_FRAME * dtFrames,
+        )
+    }
+
+    /** Moves [current] toward [target] by at most [maxDelta]. */
+    private fun moveTowards(
+        current: Float,
+        target: Float,
+        maxDelta: Float,
+    ): Float =
+        when {
+            current < target -> (current + maxDelta).coerceAtMost(target)
+            current > target -> (current - maxDelta).coerceAtLeast(target)
+            else -> target
+        }
 
     /** Moves every pipe left and returns whether the bird just cleared one of them. */
     private fun advancePipes(dtFrames: Float): Boolean {
@@ -248,7 +387,8 @@ class FlappyGameSimulation(
         val top = birdY - radius
         val bottom = birdY + radius
 
-        if (top <= 0f || bottom >= GameConstants.VIRTUAL_HEIGHT) return true
+        // Only the floor is lethal; the ceiling is handled as a clamp in [step].
+        if (bottom >= GameConstants.VIRTUAL_HEIGHT) return true
 
         return mutablePipes.any { pipe ->
             val overlapsHorizontally =
@@ -262,6 +402,16 @@ class FlappyGameSimulation(
         const val BIRD_START_MIN_X = 72f
         const val BIRD_START_MAX_X = 140f
         const val SPAWN_HEIGHT_RATIO = 0.45f
+
+        /** Tap interval a casual player sustains, in 60 Hz frames (five taps per second). */
+        const val COMFORT_TAP_INTERVAL_FRAMES = 12f
+
+        /**
+         * Fraction of the reachable climb a generated gap transition may ask for. It stays well
+         * under the limit so a bird finishing its previous bounce still has time to dive into the
+         * next gap; the autopilot test in FlappyGameSimulationTest guards this margin.
+         */
+        const val GAP_DELTA_SAFETY_FACTOR = 0.55f
     }
 }
 

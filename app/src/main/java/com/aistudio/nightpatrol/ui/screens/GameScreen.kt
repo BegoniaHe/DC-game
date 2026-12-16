@@ -1,12 +1,21 @@
 package com.aistudio.nightpatrol.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,7 +27,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,13 +50,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -85,11 +97,27 @@ import com.aistudio.nightpatrol.ui.theme.NightInkMuted
 import com.aistudio.nightpatrol.ui.theme.NightInkSecondary
 import com.aistudio.nightpatrol.ui.theme.NightScrim
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
-/** How long the crash shake and the hit cue play before the end-of-run screen opens. */
-private val GAME_OVER_BEAT = 300.milliseconds
+/** Pause between the bird settling on the floor and the end-of-run screen opening. */
+private val LANDING_HOLD = 240.milliseconds
+
+/** Safety cap for the death drop, in case a stalled frame keeps the bird airborne. */
+private val GAME_OVER_MAX_WAIT = 1_500.milliseconds
+
+/** How often the death drop is polled while waiting for the bird to land. */
+private val GAME_OVER_POLL_INTERVAL = 16.milliseconds
+
+/** The animation clock wraps here so a very long session cannot lose float precision. */
+private const val ANIMATION_CLOCK_WRAP_MS = 600_000
+
+/** Score scale punch applied when a pipe is cleared, settling back to 1. */
+private const val SCORE_POP_SCALE = 1.32f
+
+/** Outline thickness of the score digits, in pixels. */
+private const val SCORE_STROKE_WIDTH_PX = 8f
 
 @Composable
 fun GameScreen(
@@ -138,40 +166,32 @@ fun GameScreen(
 
     val pipeBitmaps: LoadedPipeBitmaps =
         remember(activeObstacle, resources) {
-            val capBitmap =
-                checkNotNull(
-                    when (activeObstacle) {
-                        is ObstacleSkin.BuiltIn -> {
-                            BitmapLoader.decodeResource(
-                                resources,
-                                activeObstacle.capResId,
-                            )
-                        }
+            val capUpright =
+                when (activeObstacle) {
+                    is ObstacleSkin.BuiltIn -> {
+                        BitmapLoader.loadDrawable(resources, activeObstacle.capResId)
+                    }
 
-                        is ObstacleSkin.Custom -> {
-                            BitmapLoader.decodeFile(activeObstacle.capPath)
-                        }
-                    } ?: BitmapLoader.decodeResource(resources, R.drawable.pipe_01_cap),
-                )
-            val bodyBitmap =
-                checkNotNull(
-                    when (activeObstacle) {
-                        is ObstacleSkin.BuiltIn -> {
-                            BitmapLoader.decodeResource(
-                                resources,
-                                activeObstacle.bodyResId,
-                            )
-                        }
+                    is ObstacleSkin.Custom -> {
+                        BitmapLoader.loadPngFile(activeObstacle.capPath)
+                            ?: BitmapLoader.loadDrawable(resources, R.drawable.pipe_01_cap)
+                    }
+                }
+            val body =
+                when (activeObstacle) {
+                    is ObstacleSkin.BuiltIn -> {
+                        BitmapLoader.loadDrawable(resources, activeObstacle.bodyResId)
+                    }
 
-                        is ObstacleSkin.Custom -> {
-                            BitmapLoader.decodeFile(activeObstacle.bodyPath)
-                        }
-                    } ?: BitmapLoader.decodeResource(resources, R.drawable.pipe_01_body),
-                )
+                    is ObstacleSkin.Custom -> {
+                        BitmapLoader.loadPngFile(activeObstacle.bodyPath)
+                            ?: BitmapLoader.loadDrawable(resources, R.drawable.pipe_01_body)
+                    }
+                }
             LoadedPipeBitmaps(
-                capUpright = capBitmap.asImageBitmap(),
-                capInverted = BitmapLoader.flipVertical(capBitmap).asImageBitmap(),
-                body = bodyBitmap.asImageBitmap(),
+                capUpright = capUpright,
+                capInverted = BitmapLoader.flipVertical(capUpright),
+                body = body,
             )
         }
 
@@ -207,7 +227,9 @@ fun GameScreen(
     var uiPhase by remember { mutableStateOf(GamePhase.READY) }
     var isPaused by remember { mutableStateOf(false) }
     var uiScore by remember { mutableIntStateOf(0) }
-    var gifElapsedMs by remember { mutableIntStateOf(0) }
+    // Bumped on every animation frame: the Canvas reads it to pick the current GIF frame, to run
+    // the idle hover and to invalidate its draw pass while the simulation mutates in place.
+    var animationElapsedMs by remember { mutableIntStateOf(0) }
     var isNewRecord by remember { mutableStateOf(false) }
     val virtualWidth = GameConstants.VIRTUAL_WIDTH
 
@@ -220,10 +242,14 @@ fun GameScreen(
 
     BackHandler {
         onPlayButton()
-        if (uiPhase == GamePhase.PLAYING && !isPaused) {
-            isPaused = true
-        } else {
-            onExitToHome()
+        when {
+            // Back dismisses the pause panel like any other overlay instead of throwing the run
+            // away; the panel has its own exit button for leaving.
+            isPaused -> isPaused = false
+
+            uiPhase == GamePhase.PLAYING -> isPaused = true
+
+            else -> onExitToHome()
         }
     }
 
@@ -242,6 +268,7 @@ fun GameScreen(
         simulation.reset(virtualWidth)
         uiPhase = simulation.phase
         uiScore = 0
+        animationElapsedMs = 0
         isPaused = false
         isNewRecord = false
     }
@@ -254,7 +281,8 @@ fun GameScreen(
                 if (lastNanos == 0L) lastNanos = now
                 val dtMs = ((now - lastNanos) / 1_000_000f).coerceIn(1f, 50f)
                 lastNanos = now
-                gifElapsedMs = (gifElapsedMs + dtMs.roundToInt()) % 600_000
+                animationElapsedMs =
+                    (animationElapsedMs + dtMs.roundToInt()) % ANIMATION_CLOCK_WRAP_MS
 
                 val (scored, collided) = simulation.step(dtMs, virtualWidth)
                 if (scored) {
@@ -276,13 +304,18 @@ fun GameScreen(
         }
     }
 
-    // Let the crash shake and the hit cue play out before the game-over cue and the result screen.
+    // The result screen waits for the crash animation to actually land. A fixed delay either cuts
+    // a fall from the top short or stalls after a crash right above the floor.
     LaunchedEffect(uiPhase) {
-        if (uiPhase == GamePhase.GAME_OVER) {
-            delay(GAME_OVER_BEAT)
-            onPlayGameOver()
-            onGameFinished(simulation.score, isNewRecord)
+        if (uiPhase != GamePhase.GAME_OVER) return@LaunchedEffect
+        withTimeoutOrNull(GAME_OVER_MAX_WAIT) {
+            while (simulation.birdY < GameConstants.BIRD_FLOOR_Y) {
+                delay(GAME_OVER_POLL_INTERVAL)
+            }
         }
+        delay(LANDING_HOLD)
+        onPlayGameOver()
+        onGameFinished(simulation.score, isNewRecord)
     }
 
     FlootAppShell(onLogoClick = {
@@ -330,6 +363,9 @@ fun GameScreen(
                     fontFamily = FontFamily.Monospace,
                 )
 
+                // Pausing is only meaningful while the stage is live; the pause panel has its own
+                // resume button, so the HUD button stays disabled while the panel is open.
+                val canPause = (uiPhase != GamePhase.GAME_OVER) && !isPaused
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -338,11 +374,9 @@ fun GameScreen(
                             .defaultMinSize(minHeight = 40.dp)
                             .background(NightControl)
                             .border(1.dp, NightBorderInput)
-                            .clickable(role = Role.Button) {
+                            .clickable(enabled = canPause, role = Role.Button) {
                                 onPlayButton()
-                                if (uiPhase != GamePhase.GAME_OVER) {
-                                    isPaused = true
-                                }
+                                isPaused = true
                             }.padding(horizontal = 12.dp, vertical = 6.dp)
                             .testTag("game_pause_button"),
                 ) {
@@ -391,16 +425,27 @@ fun GameScreen(
                                     .clipToBounds()
                                     .testTag("game_canvas")
                                     .pointerInput(simulation, isPaused) {
-                                        awaitEachGesture {
-                                            awaitFirstDown(requireUnconsumed = false)
-                                            val canFlap =
-                                                !isPaused &&
-                                                    simulation.phase != GamePhase.GAME_OVER
-                                            if (canFlap) {
-                                                val outcome = simulation.onTap(virtualWidth)
-                                                if (outcome == TapOutcome.FLAPPED) {
-                                                    uiPhase = simulation.phase
-                                                    onPlayFlap()
+                                        // React to every finger going down, not just the first one of
+                                        // a gesture, so fast alternating taps are never dropped.
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent()
+                                                if (
+                                                    event.changes.none {
+                                                        it.changedToDownIgnoreConsumed()
+                                                    }
+                                                ) {
+                                                    continue
+                                                }
+                                                val canFlap =
+                                                    !isPaused &&
+                                                        simulation.phase != GamePhase.GAME_OVER
+                                                if (canFlap) {
+                                                    val outcome = simulation.onTap(virtualWidth)
+                                                    if (outcome == TapOutcome.FLAPPED) {
+                                                        uiPhase = simulation.phase
+                                                        onPlayFlap()
+                                                    }
                                                 }
                                             }
                                         }
@@ -409,127 +454,48 @@ fun GameScreen(
                             drawGameScene(
                                 simulation = simulation,
                                 artwork = stageArtwork,
-                                characterElapsedMs = gifElapsedMs,
+                                animationElapsedMs = animationElapsedMs,
                             )
                         }
 
                         // Centered score inside stage (white with dark outline)
-                        Box(
+                        GameScoreReadout(
+                            score = uiScore,
                             modifier =
                                 Modifier
                                     .align(Alignment.TopCenter)
                                     .padding(top = 20.dp)
                                     .testTag("game_score_text"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            listOf(
-                                (-2).dp to 0.dp,
-                                2.dp to 0.dp,
-                                0.dp to (-2).dp,
-                                0.dp to 2.dp,
-                                2.dp to 2.dp,
-                            ).forEach { (ox, oy) ->
-                                Text(
-                                    text = "$uiScore",
-                                    color = NightBg,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 32.sp,
-                                    modifier = Modifier.offset(x = ox, y = oy),
-                                )
-                            }
-                            Text(
-                                text = "$uiScore",
-                                color = NightInk,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 32.sp,
-                            )
-                        }
+                        )
 
-                        if (uiPhase == GamePhase.READY && !isPaused) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(bottom = 52.dp)
-                                        .background(NightBg.copy(alpha = 0.8f))
-                                        .border(1.dp, NightGoldFrame)
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.game_tap_to_start_hint),
-                                    color = NightGoldLight,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
+                        ReadyHint(
+                            visible = uiPhase == GamePhase.READY && !isPaused,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 52.dp),
+                        )
 
-                        // Floot Pause Overlay
-                        if (isPaused && uiPhase != GamePhase.GAME_OVER) {
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .background(NightScrim)
-                                        .clickable(enabled = true, onClick = {}),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.game_paused_title),
-                                    color = NightGoldLight,
-                                    fontSize = 28.sp,
-                                    fontWeight = FontWeight.Black,
-                                )
-                                Spacer(modifier = Modifier.height(22.dp))
-                                FlootPrimaryButton(
-                                    text = stringResource(R.string.game_resume_button),
-                                    icon = Icons.Filled.PlayArrow,
-                                    height = 48.dp,
-                                    fontSize = 15.sp,
-                                    onClick = {
-                                        onPlayButton()
-                                        isPaused = false
-                                    },
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth(0.75f)
-                                            .testTag("pause_resume_button"),
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                FlootSecondaryButton(
-                                    text = stringResource(R.string.game_restart_button),
-                                    height = 48.dp,
-                                    onClick = {
-                                        onPlayButton()
-                                        simulation.reset(virtualWidth)
-                                        uiPhase = simulation.phase
-                                        uiScore = 0
-                                        isPaused = false
-                                        isNewRecord = false
-                                    },
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth(0.75f)
-                                            .testTag("pause_restart_button"),
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                FlootSecondaryButton(
-                                    text = stringResource(R.string.common_back_to_main_menu),
-                                    height = 48.dp,
-                                    onClick = {
-                                        onPlayButton()
-                                        onExitToHome()
-                                    },
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth(0.75f)
-                                            .testTag("pause_home_button"),
-                                )
-                            }
-                        }
+                        GamePauseOverlay(
+                            visible = isPaused && uiPhase != GamePhase.GAME_OVER,
+                            onResume = {
+                                onPlayButton()
+                                isPaused = false
+                            },
+                            onRestart = {
+                                onPlayButton()
+                                simulation.reset(virtualWidth)
+                                uiPhase = simulation.phase
+                                uiScore = 0
+                                animationElapsedMs = 0
+                                isPaused = false
+                                isNewRecord = false
+                            },
+                            onExitToHome = {
+                                onPlayButton()
+                                onExitToHome()
+                            },
+                        )
                     }
                 }
             }
@@ -538,6 +504,172 @@ fun GameScreen(
                 text = stringResource(R.string.game_footer_hint),
                 color = NightInkMuted,
                 fontSize = 12.sp,
+            )
+        }
+    }
+}
+
+/**
+ * Score readout drawn over the stage: a dark outlined digit stack that punches up slightly every
+ * time a pipe is cleared.
+ */
+@Composable
+private fun GameScoreReadout(
+    score: Int,
+    modifier: Modifier = Modifier,
+) {
+    val pop = remember { Animatable(1f) }
+    LaunchedEffect(score) {
+        if (score <= 0) return@LaunchedEffect
+        pop.snapTo(SCORE_POP_SCALE)
+        pop.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        )
+    }
+
+    Box(
+        modifier =
+            modifier.graphicsLayer {
+                scaleX = pop.value
+                scaleY = pop.value
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val baseStyle =
+            TextStyle(
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Black,
+                fontSize = 32.sp,
+            )
+        Text(
+            text = "$score",
+            style =
+                baseStyle.copy(
+                    color = NightBg,
+                    drawStyle =
+                        Stroke(
+                            width = SCORE_STROKE_WIDTH_PX,
+                            join = StrokeJoin.Round,
+                        ),
+                ),
+        )
+        Text(
+            text = "$score",
+            style = baseStyle.copy(color = NightInk),
+        )
+    }
+}
+
+/** Pulsing tap-to-start hint shown while the run waits for its first flap. */
+@Composable
+private fun ReadyHint(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(160)),
+        exit = fadeOut(tween(120)),
+        modifier = modifier,
+    ) {
+        val transition = rememberInfiniteTransition(label = "readyHint")
+        val pulse by
+            transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                label = "readyHintPulse",
+            )
+
+        Box(
+            modifier =
+                Modifier
+                    .graphicsLayer {
+                        alpha = 0.72f + 0.28f * pulse
+                        translationY = -4.dp.toPx() * pulse
+                    }.background(NightBg.copy(alpha = 0.8f))
+                    .border(1.dp, NightGoldFrame)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.game_tap_to_start_hint),
+                color = NightGoldLight,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+/** Dimmed pause panel: blocks stage taps and offers resume, restart and exit. */
+@Composable
+private fun GamePauseOverlay(
+    visible: Boolean,
+    onResume: () -> Unit,
+    onRestart: () -> Unit,
+    onExitToHome: () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)),
+        exit = fadeOut(tween(120)),
+    ) {
+        val blockerInteraction = remember { MutableInteractionSource() }
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(NightScrim)
+                    .clickable(
+                        interactionSource = blockerInteraction,
+                        indication = null,
+                        onClick = {},
+                    ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.game_paused_title),
+                color = NightGoldLight,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Black,
+            )
+            Spacer(modifier = Modifier.height(22.dp))
+            FlootPrimaryButton(
+                text = stringResource(R.string.game_resume_button),
+                icon = Icons.Filled.PlayArrow,
+                height = 48.dp,
+                fontSize = 15.sp,
+                onClick = onResume,
+                modifier =
+                    Modifier
+                        .fillMaxWidth(0.75f)
+                        .testTag("pause_resume_button"),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            FlootSecondaryButton(
+                text = stringResource(R.string.game_restart_button),
+                height = 48.dp,
+                onClick = onRestart,
+                modifier =
+                    Modifier
+                        .fillMaxWidth(0.75f)
+                        .testTag("pause_restart_button"),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            FlootSecondaryButton(
+                text = stringResource(R.string.common_back_to_main_menu),
+                height = 48.dp,
+                onClick = onExitToHome,
+                modifier =
+                    Modifier
+                        .fillMaxWidth(0.75f)
+                        .testTag("pause_home_button"),
             )
         }
     }

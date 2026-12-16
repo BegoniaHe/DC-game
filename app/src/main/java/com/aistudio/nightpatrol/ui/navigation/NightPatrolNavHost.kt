@@ -1,5 +1,10 @@
 package com.aistudio.nightpatrol.ui.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -43,6 +48,15 @@ object Routes {
     ): String = "result/$score/$isNewRecord"
 }
 
+/**
+ * Screen transition length. The navigation default is 700ms, which makes every menu tap feel
+ * sluggish; a short fade with a hint of horizontal travel matches the arcade pacing of the app.
+ */
+private const val NAV_TRANSITION_MS = 220
+
+/** Fraction of the screen width a pushed page travels while fading in. */
+private const val NAV_SLIDE_FRACTION = 16
+
 @Composable
 fun NightPatrolNavHost(
     viewModel: MainViewModel,
@@ -61,6 +75,20 @@ fun NightPatrolNavHost(
         navController = navController,
         startDestination = Routes.HOME,
         modifier = modifier,
+        enterTransition = {
+            fadeIn(tween(NAV_TRANSITION_MS)) +
+                slideInHorizontally(tween(NAV_TRANSITION_MS)) { fullWidth ->
+                    fullWidth / NAV_SLIDE_FRACTION
+                }
+        },
+        exitTransition = { fadeOut(tween(NAV_TRANSITION_MS / 2)) },
+        popEnterTransition = { fadeIn(tween(NAV_TRANSITION_MS)) },
+        popExitTransition = {
+            fadeOut(tween(NAV_TRANSITION_MS / 2)) +
+                slideOutHorizontally(tween(NAV_TRANSITION_MS)) { fullWidth ->
+                    fullWidth / NAV_SLIDE_FRACTION
+                }
+        },
     ) {
         composable(Routes.HOME) {
             HomeScreen(

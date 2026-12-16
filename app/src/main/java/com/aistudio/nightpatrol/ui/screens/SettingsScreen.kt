@@ -22,6 +22,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -395,6 +396,14 @@ private fun VolumeSliderBlock(
     onValueChange: (Float) -> Unit,
     testTag: String,
 ) {
+    // Follow the finger locally and commit once when the gesture ends: writing the preference on
+    // every pointer move would push a DataStore write and a full settings re-map per frame.
+    var pendingValue by remember { mutableStateOf<Float?>(null) }
+    val shownValue = pendingValue ?: value
+    LaunchedEffect(value) {
+        if (pendingValue == value) pendingValue = null
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -407,15 +416,18 @@ private fun VolumeSliderBlock(
                 fontSize = 13.sp,
             )
             Text(
-                text = "${(value * 100).roundToInt()}%",
+                text = "${(shownValue * 100).roundToInt()}%",
                 color = NightGold,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
             )
         }
         FlootSlider(
-            value = value,
-            onValueChange = onValueChange,
+            value = shownValue,
+            onValueChange = { pendingValue = it },
+            onValueChangeFinished = {
+                pendingValue?.let(onValueChange)
+            },
             testTag = testTag,
         )
     }

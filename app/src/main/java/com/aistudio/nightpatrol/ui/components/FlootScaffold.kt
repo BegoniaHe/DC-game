@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -300,6 +301,9 @@ fun FlootMiniButton(
 
 /**
  * 像素街机风滑块：方角滑槽 + 方角滑块，点击或拖动都能调值，与全局硬边描边语言一致。
+ *
+ * @param onValueChangeFinished called once a tap or drag settles, so callers can hold the value
+ *   locally while the finger moves and persist it only once per gesture.
  */
 @Composable
 fun FlootSlider(
@@ -308,6 +312,7 @@ fun FlootSlider(
     modifier: Modifier = Modifier,
     sliderRange: ClosedFloatingPointRange<Float> = 0f..1f,
     testTag: String? = null,
+    onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val span = sliderRange.endInclusive - sliderRange.start
     val fraction =
@@ -316,6 +321,10 @@ fun FlootSlider(
         } else {
             0f
         }
+    // Read through holders so a new callback instance from recomposition neither goes stale nor
+    // restarts the in-flight pointer gesture.
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val currentOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
 
     fun valueAt(
         x: Float,
@@ -333,12 +342,16 @@ fun FlootSlider(
                 .height(40.dp)
                 .pointerInput(sliderRange) {
                     detectTapGestures { offset ->
-                        onValueChange(valueAt(offset.x, size.width))
+                        currentOnValueChange(valueAt(offset.x, size.width))
+                        currentOnValueChangeFinished?.invoke()
                     }
                 }.pointerInput(sliderRange) {
-                    detectDragGestures { change, _ ->
+                    detectDragGestures(
+                        onDragEnd = { currentOnValueChangeFinished?.invoke() },
+                        onDragCancel = { currentOnValueChangeFinished?.invoke() },
+                    ) { change, _ ->
                         change.consume()
-                        onValueChange(valueAt(change.position.x, size.width))
+                        currentOnValueChange(valueAt(change.position.x, size.width))
                     }
                 }.then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
                 .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction, sliderRange) },

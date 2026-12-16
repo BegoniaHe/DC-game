@@ -1,5 +1,7 @@
 package com.aistudio.nightpatrol.ui.components
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -52,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,6 +78,9 @@ import com.aistudio.nightpatrol.ui.theme.NightLogoHighlight
 import com.aistudio.nightpatrol.ui.theme.NightLogoShadow
 import com.aistudio.nightpatrol.ui.theme.NightOnGold
 import com.aistudio.nightpatrol.ui.theme.NightShadow
+
+/** Press feedback duration shared by every Floot button so the whole app depresses in sync. */
+internal const val FLOOT_PRESS_ANIMATION_MS = 70
 
 @Composable
 fun FlootAppShell(
@@ -264,7 +270,12 @@ fun FlootPrimaryButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val shift = if (pressed && enabled) (-1).dp else 0.dp
+    val shift by
+        animateDpAsState(
+            targetValue = if (pressed && enabled) (-1).dp else 0.dp,
+            animationSpec = tween(FLOOT_PRESS_ANIMATION_MS),
+            label = "primaryButtonShift",
+        )
     val bg =
         when {
             !enabled -> NightControl
@@ -285,7 +296,7 @@ fun FlootPrimaryButton(
                         topLeft = Offset(off, off),
                         size = Size(size.width, size.height),
                     )
-                }.offset(x = shift, y = shift)
+                }.offset { IntOffset(shift.roundToPx(), shift.roundToPx()) }
                 .defaultMinSize(minHeight = height)
                 .background(bg)
                 .border(2.dp, borderCol)
@@ -336,7 +347,12 @@ fun FlootSecondaryButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val shift = if (pressed) (-1).dp else 0.dp
+    val shift by
+        animateDpAsState(
+            targetValue = if (pressed) (-1).dp else 0.dp,
+            animationSpec = tween(FLOOT_PRESS_ANIMATION_MS),
+            label = "secondaryButtonShift",
+        )
 
     Box(
         modifier =
@@ -349,7 +365,7 @@ fun FlootSecondaryButton(
                         topLeft = Offset(off, off),
                         size = Size(size.width, size.height),
                     )
-                }.offset(x = shift, y = shift)
+                }.offset { IntOffset(shift.roundToPx(), shift.roundToPx()) }
                 .defaultMinSize(minHeight = height)
                 .background(if (pressed) NightControl else NightCardRaised)
                 .border(1.dp, NightBorderStrong)

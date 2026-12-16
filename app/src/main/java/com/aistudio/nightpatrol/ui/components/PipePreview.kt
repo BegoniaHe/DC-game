@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
@@ -43,8 +42,8 @@ fun rememberPipeArtwork(obstacle: ObstacleSkin): PipeArtwork? {
             }
 
             is ObstacleSkin.Custom -> {
-                capBitmap = BitmapLoader.decodeFile(obstacle.capPath)?.asImageBitmap()
-                bodyBitmap = BitmapLoader.decodeFile(obstacle.bodyPath)?.asImageBitmap()
+                capBitmap = BitmapLoader.loadPngFile(obstacle.capPath)
+                bodyBitmap = BitmapLoader.loadPngFile(obstacle.bodyPath)
             }
         }
         if (capBitmap != null && bodyBitmap != null) {

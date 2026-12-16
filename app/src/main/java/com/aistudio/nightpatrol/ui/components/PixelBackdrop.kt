@@ -3,6 +3,7 @@ package com.aistudio.nightpatrol.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,6 +25,9 @@ const val DEFAULT_BACKDROP_SCRIM_ALPHA = 0.52f
 /**
  * Renders the active background preserving its original aspect ratio (no stretching, no subject
  * cropping) and tiles it horizontally so wide containers never show gaps.
+ *
+ * The source art is 2160 x 1920, so the bitmap is decoded at the smallest power-of-two sample that
+ * still covers the measured box; a 110dp card no longer allocates a 16MB backdrop.
  */
 @Composable
 fun PixelBackgroundBackdrop(
@@ -32,21 +36,36 @@ fun PixelBackgroundBackdrop(
     scrimAlpha: Float = DEFAULT_BACKDROP_SCRIM_ALPHA,
 ) {
     val resources = LocalResources.current
-    val backgroundBitmap =
-        remember(backgroundSkin) {
-            when (backgroundSkin) {
-                is BackgroundSkin.BuiltIn -> {
-                    BitmapLoader.loadDrawable(resources, backgroundSkin.resId)
-                }
+    BoxWithConstraints(modifier = modifier.background(NightBg).clipToBounds()) {
+        val reqWidthPx = constraints.maxWidth
+        val reqHeightPx = constraints.maxHeight
+        val backgroundBitmap =
+            remember(backgroundSkin, reqWidthPx, reqHeightPx) {
+                when (backgroundSkin) {
+                    is BackgroundSkin.BuiltIn -> {
+                        BitmapLoader.loadDrawable(
+                            resources,
+                            backgroundSkin.resId,
+                            reqWidthPx,
+                            reqHeightPx,
+                        )
+                    }
 
-                is BackgroundSkin.Custom -> {
-                    BitmapLoader.loadPngFile(backgroundSkin.filePath)
-                        ?: BitmapLoader.loadDrawable(resources, R.drawable.bg_01)
+                    is BackgroundSkin.Custom -> {
+                        BitmapLoader.loadPngFile(
+                            backgroundSkin.filePath,
+                            reqWidthPx,
+                            reqHeightPx,
+                        ) ?: BitmapLoader.loadDrawable(
+                            resources,
+                            R.drawable.bg_01,
+                            reqWidthPx,
+                            reqHeightPx,
+                        )
+                    }
                 }
             }
-        }
 
-    Box(modifier = modifier.background(NightBg).clipToBounds()) {
         Canvas(modifier = Modifier.fillMaxSize().clipToBounds()) {
             val aspect = backgroundBitmap.width.toFloat() / backgroundBitmap.height.toFloat()
             val tileH = size.height.roundToInt().coerceAtLeast(1)

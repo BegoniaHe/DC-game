@@ -1,6 +1,7 @@
 package com.aistudio.nightpatrol.ui.screens
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -12,8 +13,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.aistudio.nightpatrol.game.FlappyGameSimulation
 import com.aistudio.nightpatrol.game.GameConstants
+import com.aistudio.nightpatrol.game.GamePhase
 import com.aistudio.nightpatrol.media.DecodedGif
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -38,13 +41,14 @@ internal data class GameStageArtwork(
  * Everything is placed in virtual stage units (a 360 x 640 playfield) and scaled by
  * `size.height / VIRTUAL_HEIGHT`, then rounded to whole pixels so the pixel art stays crisp.
  *
- * @param characterElapsedMs wall-clock time used to pick the current GIF frame. The Canvas must
- *   read it unconditionally so this draw pass is invalidated on every animation frame.
+ * @param animationElapsedMs wall-clock time driving the GIF frame, the idle hover and the crash
+ *   pose. The Canvas must read it unconditionally so this draw pass is invalidated on every
+ *   animation frame.
  */
 internal fun DrawScope.drawGameScene(
     simulation: FlappyGameSimulation,
     artwork: GameStageArtwork,
-    characterElapsedMs: Int,
+    animationElapsedMs: Int,
 ) {
     val scale = size.height / GameConstants.VIRTUAL_HEIGHT
     val shake = canvasShake(simulation.shakeElapsedMs)
@@ -52,8 +56,20 @@ internal fun DrawScope.drawGameScene(
     translate(left = shake.x, top = shake.y) {
         drawScrollingBackground(artwork.background, simulation.bgScrollVirtualPx, scale)
         drawPipes(simulation, artwork.pipes, scale)
-        drawCharacter(simulation, artwork, characterElapsedMs, scale)
+        drawCharacter(simulation, artwork, animationElapsedMs, scale)
     }
+    drawCrashFlash(simulation.shakeElapsedMs)
+}
+
+/** White flash that decays right after a crash, drawn over the shaken scene. */
+private fun DrawScope.drawCrashFlash(elapsedMs: Float) {
+    if (elapsedMs >= HIT_FLASH_DURATION_MS) return
+    val remaining = 1f - (elapsedMs / HIT_FLASH_DURATION_MS).coerceIn(0f, 1f)
+    drawRect(
+        color = Color.White.copy(alpha = remaining * remaining * HIT_FLASH_MAX_ALPHA),
+        topLeft = Offset.Zero,
+        size = size,
+    )
 }
 
 /** Decaying sine wobble applied to the whole scene right after a crash. */
@@ -174,12 +190,12 @@ private fun DrawScope.drawBodyDownwards(
 private fun DrawScope.drawCharacter(
     simulation: FlappyGameSimulation,
     artwork: GameStageArtwork,
-    characterElapsedMs: Int,
+    animationElapsedMs: Int,
     scale: Float,
 ) {
     val bitmap =
         artwork.animatedCharacter
-            ?.frameAtElapsedMs(characterElapsedMs.toLong())
+            ?.frameAtElapsedMs(animationElapsedMs.toLong())
             ?.bitmap
             ?: artwork.staticCharacter
             ?: return
@@ -187,12 +203,17 @@ private fun DrawScope.drawCharacter(
     val drawH = GameConstants.BIRD_DRAW_SIZE * scale
     val drawW = (drawH * bitmap.aspect()).roundToInt().coerceAtLeast(1)
     val drawHInt = drawH.roundToInt().coerceAtLeast(1)
+    // A static sprite would look dead behind the start hint, so the bird hovers in place until
+    // the first tap hands it over to gravity.
+    val bobVirtualPx =
+        if (simulation.phase == GamePhase.READY) {
+            sin(animationElapsedMs / IDLE_BOB_PERIOD_MS * TWO_PI) * IDLE_BOB_AMPLITUDE_VIRTUAL_PX
+        } else {
+            0f
+        }
     val centerX = simulation.birdX * scale
-    val centerY = simulation.birdY * scale
-    val rotationDegrees =
-        (simulation.velocityY * TILT_PER_VELOCITY)
-            .coerceIn(MIN_TILT_RADIANS, MAX_TILT_RADIANS) *
-            DEGREES_PER_RADIAN
+    val centerY = (simulation.birdY + bobVirtualPx) * scale
+    val rotationDegrees = characterTiltDegrees(simulation, animationElapsedMs)
 
     rotate(degrees = rotationDegrees, pivot = Offset(centerX, centerY)) {
         drawArtwork(
@@ -204,6 +225,21 @@ private fun DrawScope.drawCharacter(
         )
     }
 }
+
+/**
+ * Pitch of the sprite. Flying and dying pitch is advanced by the simulation; only the idle hover
+ * waggle is derived here, from the animation clock that drives the bob.
+ */
+private fun characterTiltDegrees(
+    simulation: FlappyGameSimulation,
+    animationElapsedMs: Int,
+): Float =
+    if (simulation.phase == GamePhase.READY) {
+        // Gentle waggle that trails the hover bob.
+        cos(animationElapsedMs / IDLE_BOB_PERIOD_MS * TWO_PI) * IDLE_TILT_DEGREES
+    } else {
+        simulation.birdTiltDegrees
+    }
 
 private fun DrawScope.drawArtwork(
     image: ImageBitmap,
@@ -225,7 +261,13 @@ private fun DrawScope.drawArtwork(
 private fun ImageBitmap.aspect(): Float = width.toFloat() / height.toFloat()
 
 private const val SEAM_OVERLAP_PX = 1
-private const val TILT_PER_VELOCITY = 0.045f
-private const val MIN_TILT_RADIANS = -0.32f
-private const val MAX_TILT_RADIANS = 0.50f
-private const val DEGREES_PER_RADIAN = 180f / PI.toFloat()
+private const val TWO_PI = 2f * PI.toFloat()
+
+/** Hover shown while the run waits for its first tap. */
+private const val IDLE_BOB_PERIOD_MS = 1400f
+private const val IDLE_BOB_AMPLITUDE_VIRTUAL_PX = 5f
+private const val IDLE_TILT_DEGREES = 4f
+
+/** Hit flash, timed from the collision instant. */
+private const val HIT_FLASH_DURATION_MS = 110f
+private const val HIT_FLASH_MAX_ALPHA = 0.55f

@@ -34,8 +34,6 @@ enum class SkinCategory(
 
 sealed class CharacterSkin(
     open val id: String,
-    open val isCustom: Boolean,
-    open val isAnimatedGif: Boolean,
 ) {
     /** User-typed name of a custom slot; empty when the slot still uses its default name. */
     open val name: String = ""
@@ -48,19 +46,19 @@ sealed class CharacterSkin(
         override val id: String,
         @StringRes override val nameRes: Int,
         @DrawableRes val resId: Int,
-    ) : CharacterSkin(id, isCustom = false, isAnimatedGif = false)
+    ) : CharacterSkin(id)
 
     data class CustomStaticPng(
         override val name: String,
         val filePath: String?,
-    ) : CharacterSkin(CUSTOM_PNG_ID, isCustom = true, isAnimatedGif = false) {
+    ) : CharacterSkin(CUSTOM_PNG_ID) {
         override val nameRes: Int = DEFAULT_CUSTOM_PNG_NAME
     }
 
     data class CustomDynamicGif(
         override val name: String,
         val filePath: String?,
-    ) : CharacterSkin(CUSTOM_GIF_ID, isCustom = true, isAnimatedGif = true) {
+    ) : CharacterSkin(CUSTOM_GIF_ID) {
         override val nameRes: Int = DEFAULT_CUSTOM_GIF_NAME
     }
 
@@ -92,7 +90,6 @@ sealed class CharacterSkin(
 
 sealed class ObstacleSkin(
     open val id: String,
-    open val isCustom: Boolean,
 ) {
     /** String resource of the display name of the skin. */
     @get:StringRes
@@ -103,12 +100,12 @@ sealed class ObstacleSkin(
         @StringRes override val nameRes: Int,
         @DrawableRes val capResId: Int,
         @DrawableRes val bodyResId: Int,
-    ) : ObstacleSkin(id, isCustom = false)
+    ) : ObstacleSkin(id)
 
     data class Custom(
         val capPath: String?,
         val bodyPath: String?,
-    ) : ObstacleSkin(CUSTOM_ID, isCustom = true) {
+    ) : ObstacleSkin(CUSTOM_ID) {
         override val nameRes: Int = R.string.skin_custom_obstacle_name
     }
 
@@ -148,7 +145,6 @@ sealed class ObstacleSkin(
 
 sealed class BackgroundSkin(
     open val id: String,
-    open val isCustom: Boolean,
 ) {
     /** String resource of the display name of the skin. */
     @get:StringRes
@@ -158,11 +154,11 @@ sealed class BackgroundSkin(
         override val id: String,
         @StringRes override val nameRes: Int,
         @DrawableRes val resId: Int,
-    ) : BackgroundSkin(id, isCustom = false)
+    ) : BackgroundSkin(id)
 
     data class Custom(
         val filePath: String?,
-    ) : BackgroundSkin(CUSTOM_ID, isCustom = true) {
+    ) : BackgroundSkin(CUSTOM_ID) {
         override val nameRes: Int = R.string.skin_custom_background_name
     }
 

@@ -22,6 +22,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Upload
@@ -29,15 +33,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalResources
@@ -89,6 +95,7 @@ import com.aistudio.nightpatrol.ui.theme.NightInput
 import com.aistudio.nightpatrol.ui.theme.NightOnGold
 import com.aistudio.nightpatrol.ui.theme.NightSurfaceDeep
 import com.aistudio.nightpatrol.viewmodel.PendingImageUpload
+import kotlinx.coroutines.flow.drop
 import kotlin.math.roundToInt
 
 @Composable
@@ -894,6 +901,17 @@ private fun CustomUploadTile(
     }
 }
 
+/**
+ * Caps the nickname at [CharacterSkin.MAX_CUSTOM_NICKNAME_LENGTH] characters before the edit lands
+ * in the field, so the stored value and the visible value can never drift apart.
+ */
+private val NicknameInputTransformation =
+    InputTransformation {
+        if (length > CharacterSkin.MAX_CUSTOM_NICKNAME_LENGTH) {
+            replace(CharacterSkin.MAX_CUSTOM_NICKNAME_LENGTH, length, "")
+        }
+    }
+
 @Composable
 private fun CustomNicknameEditorCard(
     label: String,
@@ -901,11 +919,31 @@ private fun CustomNicknameEditorCard(
     onValueChange: (String) -> Unit,
     testTag: String,
 ) {
-    // Once the user types, the draft wins over [value]: every keystroke is persisted
-    // asynchronously, and letting the stored value drive the field would drop characters when an
-    // earlier write echoes back. A null draft means "nothing typed yet, show what is stored".
-    var draft by remember { mutableStateOf<String?>(null) }
-    val text = draft ?: value
+    val state = rememberTextFieldState(initialText = value)
+    // The stored nickname is adopted until the user starts typing. After that the field owns the
+    // text: every keystroke is persisted asynchronously, and an earlier write can echo back after
+    // a later one, which would otherwise drop characters.
+    var userTyped by remember { mutableStateOf(false) }
+    val storedName = rememberUpdatedState(value)
+
+    LaunchedEffect(value) {
+        if (!userTyped && state.text.toString() != value) {
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }
+            // The text the field was created with is not a change the user made.
+            .drop(1)
+            .collect { text ->
+                if (text == storedName.value) return@collect
+                userTyped = true
+                onValueChange(text)
+            }
+    }
+
+    val text = state.text
     Column(
         modifier =
             Modifier
@@ -944,13 +982,9 @@ private fun CustomNicknameEditorCard(
                     )
                 }
                 BasicTextField(
-                    value = text,
-                    onValueChange = { input ->
-                        val trimmed = input.take(CharacterSkin.MAX_CUSTOM_NICKNAME_LENGTH)
-                        draft = trimmed
-                        onValueChange(trimmed)
-                    },
-                    singleLine = true,
+                    state = state,
+                    inputTransformation = NicknameInputTransformation,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = TextStyle(color = NightInk, fontSize = 14.sp),
                     cursorBrush = SolidColor(NightGold),
                     modifier =

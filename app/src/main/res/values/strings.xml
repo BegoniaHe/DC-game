@@ -295,8 +295,8 @@
     <!-- Title of the upload tile of the custom static character slot. -->
     <string name="skins_picker_upload_static_title">上传静态自定义角色</string>
 
-    <!-- Hint under the custom static character upload tile: size and format. -->
-    <string name="skins_picker_upload_static_subtitle">256×256 · 透明 PNG</string>
+    <!-- Hint under the custom static character upload tile: size and accepted formats. -->
+    <string name="skins_picker_upload_static_subtitle">256×256 · PNG / JPG（自动适配）</string>
 
     <!-- Title of the upload tile of the custom animated character slot. -->
     <string name="skins_picker_upload_gif_title">上传动态自定义角色</string>
@@ -307,17 +307,17 @@
     <!-- Title of the upload tile of the custom obstacle cap. -->
     <string name="skins_picker_upload_pipe_cap_title">上传障碍端头</string>
 
-    <!-- Hint under the obstacle cap upload tile: size, format and upload status. -->
-    <string name="skins_picker_upload_pipe_cap_subtitle">128×256 · 透明 PNG · %1$s</string>
+    <!-- Hint under the obstacle cap upload tile: size, formats and upload status. -->
+    <string name="skins_picker_upload_pipe_cap_subtitle">128×256 · PNG / JPG · %1$s</string>
 
     <!-- Title of the upload tile of the custom obstacle body. -->
     <string name="skins_picker_upload_pipe_body_title">上传障碍柱身</string>
 
-    <!-- Hint under the obstacle body upload tile: size, format and upload status. -->
-    <string name="skins_picker_upload_pipe_body_subtitle">128×128 · 透明 PNG · %1$s</string>
+    <!-- Hint under the obstacle body upload tile: size, formats and upload status. -->
+    <string name="skins_picker_upload_pipe_body_subtitle">128×128 · PNG / JPG · %1$s</string>
 
-    <!-- Hint under the custom background upload tile: format, recommended and minimum resolution. -->
-    <string name="skins_picker_upload_background_subtitle">PNG · 推荐 2160×1920（9:8）\n最低建议 1080×960</string>
+    <!-- Hint under the custom background upload tile: formats and the automatic 9:8 crop. -->
+    <string name="skins_picker_upload_background_subtitle">PNG / JPG · 自动裁切为 9:8\n导出宽度 1080～1620 px</string>
 
     <!-- Caption next to the thumbnail of the custom background while it is being previewed. -->
     <string name="skins_picker_background_preview_label">自定义背景 · 预览</string>
@@ -498,53 +498,29 @@
     <!-- Suggestion paired with the wrong-slot-type error. -->
     <string name="asset_error_audio_slot_wrong_type_suggestion">请选择音频文件。</string>
 
-    <!-- Validation error: the file is not a PNG. -->
-    <string name="asset_error_not_png_message">文件格式不符合要求：当前文件不是标准的 PNG 格式。</string>
+    <!-- Validation error: the picked image cannot be decoded on this device. -->
+    <string name="asset_error_image_unsupported_message">无法解码该图片：格式不受支持或文件已损坏。</string>
 
-    <!-- Suggestion paired with the not-a-PNG error. -->
-    <string name="asset_error_not_png_suggestion">请将图片导出为 .png 格式后再上传（不支持 JPG、JPEG、WEBP 或 GIF）。</string>
+    <!-- Suggestion paired with the undecodable-image error. -->
+    <string name="asset_error_image_unsupported_suggestion">请改用 PNG 或 JPG 图片；若是 HEIC 等格式，可先在相册中另存为 JPG 再重试。</string>
 
-    <!-- Validation error: the PNG could not be decoded. -->
-    <string name="asset_error_png_decode_failed_message">PNG 图片解码失败，文件可能已损坏。</string>
+    <!-- Validation error: an animated GIF was picked for a slot that only accepts static art. -->
+    <string name="asset_error_gif_in_static_slot_message">该素材位不支持动图：所选文件是 GIF。</string>
 
-    <!-- Suggestion paired with the PNG decode error. -->
-    <string name="asset_error_png_decode_failed_suggestion">请使用制图工具重新导出标准 PNG 图片。</string>
+    <!-- Suggestion paired with the GIF-in-static-slot error. -->
+    <string name="asset_error_gif_in_static_slot_suggestion">静态素材请使用 PNG 或 JPG；动态角色请上传到「动态自定义角色」。</string>
 
-    <!-- Validation error: the PNG does not have the exact size the slot requires. -->
-    <string name="asset_error_png_wrong_size_message">图片尺寸不符合要求：实际尺寸为 <xliff:g id="width" example="200">%1$d</xliff:g> × <xliff:g id="height" example="200">%2$d</xliff:g> px（比例 <xliff:g id="ratio" example="1:1">%3$s</xliff:g>），要求必须为 <xliff:g id="required_width" example="256">%4$d</xliff:g> × <xliff:g id="required_height" example="256">%5$d</xliff:g> px。</string>
+    <!-- Note under the preview of an image the app scaled, cropped and re-encoded to fit the slot. -->
+    <string name="asset_note_auto_fitted">已自动适配：<xliff:g id="format" example="JPG">%1$s</xliff:g> <xliff:g id="source_width" example="1600">%2$d</xliff:g>×<xliff:g id="source_height" example="1200">%3$d</xliff:g> → <xliff:g id="target_width" example="256">%4$d</xliff:g>×<xliff:g id="target_height" example="256">%5$d</xliff:g> PNG</string>
 
-    <!-- Suggestion paired with the PNG wrong-size error. -->
-    <string name="asset_error_png_wrong_size_suggestion">请在绘图软件中将画布调整为 <xliff:g id="required_width" example="256">%1$d</xliff:g> × <xliff:g id="required_height" example="256">%2$d</xliff:g> px 后重新导出 PNG。</string>
-
-    <!-- Validation error: the background is not a PNG. -->
-    <string name="asset_error_background_not_png_message">文件格式不符合要求：背景仅支持 PNG 格式。</string>
-
-    <!-- Suggestion paired with the background not-a-PNG error. -->
-    <string name="asset_error_background_not_png_suggestion">请导出为 .png 格式后再上传（不支持 JPG、JPEG、WEBP 或 GIF）。</string>
+    <!-- Warning shown when the imported image has no alpha channel, so it will not blend with the scene. -->
+    <string name="asset_note_no_transparency">原图没有透明通道，导入后素材会带不透明底色；需要透明背景请改用带 Alpha 的 PNG。</string>
 
     <!-- Validation error: the background file is larger than the 10 MB recommended limit. -->
     <string name="asset_error_background_too_large_message">文件体积过大（超过 10 MB 建议上限）。</string>
 
     <!-- Suggestion paired with the background-too-large error. -->
     <string name="asset_error_background_too_large_suggestion">请适度压缩 PNG 体积至 10 MB 以内后重新上传。</string>
-
-    <!-- Validation error: the background PNG could not be decoded. -->
-    <string name="asset_error_background_decode_failed_message">PNG 背景解码失败，文件可能已损坏。</string>
-
-    <!-- Suggestion paired with the background decode error. -->
-    <string name="asset_error_background_decode_failed_suggestion">请重新导出标准 PNG 图片。</string>
-
-    <!-- Validation error: the background is smaller than the minimum recommended resolution. -->
-    <string name="asset_error_background_too_small_message">图片分辨率低于最低建议尺寸：实际为 <xliff:g id="width" example="720">%1$d</xliff:g> × <xliff:g id="height" example="640">%2$d</xliff:g> px，最低要求为 1080 × 960 px（推荐 2160 × 1920 px）。</string>
-
-    <!-- Suggestion paired with the background-too-small error. -->
-    <string name="asset_error_background_too_small_suggestion">请提高背景图片分辨率至至少 1080 × 960 px（推荐 2160 × 1920 px，9:8 比例）。</string>
-
-    <!-- Validation error: the background is not in the 9:8 ratio the game needs. -->
-    <string name="asset_error_background_aspect_ratio_message">图片长宽比例不符合要求：实际为 <xliff:g id="width" example="2000">%1$d</xliff:g> × <xliff:g id="height" example="1000">%2$d</xliff:g> px（比例 <xliff:g id="ratio" example="2:1">%3$s</xliff:g>），要求为 9:8 比例。</string>
-
-    <!-- Suggestion paired with the background aspect-ratio error. -->
-    <string name="asset_error_background_aspect_ratio_suggestion">请调整画布比例为 9:8（推荐 2160 × 1920 px 或 1080 × 960 px）后再上传。</string>
 
     <!-- Validation error: the file is not a GIF. -->
     <string name="asset_error_not_gif_message">文件格式不符合要求：当前文件不是有效的 GIF 文件。</string>
@@ -567,8 +543,8 @@
     <!-- Validation error: the GIF is not 256 by 256 pixels. -->
     <string name="asset_error_gif_wrong_size_message">GIF 尺寸不符合要求：实际为 <xliff:g id="width" example="200">%1$d</xliff:g> × <xliff:g id="height" example="200">%2$d</xliff:g> px（比例 <xliff:g id="ratio" example="1:1">%3$s</xliff:g>），要求必须为 256 × 256 px（1:1）。</string>
 
-    <!-- Suggestion paired with the GIF wrong-size error. -->
-    <string name="asset_error_gif_wrong_size_suggestion">请将动态 GIF 导出尺寸调整为 256 × 256 px 后重新上传。</string>
+    <!-- Suggestion paired with the GIF wrong-size error: animated GIFs are never rescaled. -->
+    <string name="asset_error_gif_wrong_size_suggestion">动画 GIF 不支持自动缩放，请先在 GIF 制作工具中把画布改为 256 × 256 px 再上传。</string>
 
     <!-- Validation error: the GIF holds fewer than two frames, so it is not animated. -->
     <string name="asset_error_gif_not_animated_message">检测到该 GIF 仅包含 <xliff:g id="frames" example="1">%1$d</xliff:g> 帧，不是动态 GIF 动画。</string>
@@ -584,6 +560,12 @@
 
     <!-- Suggestion paired with the unsupported-audio-format error. -->
     <string name="asset_error_audio_unsupported_format_suggestion">仅支持 MP3、WAV、OGG 格式，请转换格式后重试。</string>
+
+    <!-- Validation error: the contents are a known audio container the game cannot decode, e.g. FLAC. -->
+    <string name="asset_error_audio_actual_format_message">音频格式不受支持：检测到文件内容实际为 <xliff:g id="format" example="FLAC">%1$s</xliff:g>（当前文件：<xliff:g id="file_name" example="song.flac">%2$s</xliff:g>），仅支持 MP3、WAV、OGG。</string>
+
+    <!-- Note in the audio confirm dialog when the file name claims a different format than the contents. -->
+    <string name="asset_audio_format_mismatch_note">扩展名与内容不一致：<xliff:g id="file_name" example="theme.mp3">%1$s</xliff:g> 实际为 <xliff:g id="format" example="WAV">%2$s</xliff:g>，已按 %2$s 处理。</string>
 
     <!-- Validation error: the audio file has no decodable audio stream. -->
     <string name="asset_error_audio_decode_failed_message">无法解码该音频文件，可能已损坏或不是有效音频。</string>
@@ -623,5 +605,29 @@
 
     <!-- Duration of a validated audio clip shorter than ten seconds, with one decimal place. -->
     <string name="asset_audio_duration_seconds_short"><xliff:g id="seconds" example="1.5">%1$s</xliff:g> 秒</string>
+
+    <!-- ============================================================ -->
+    <!-- Image import source sheet                                     -->
+
+    <!-- Title of the sheet that asks where an image asset should come from. -->
+    <string name="asset_source_sheet_title">导入图片素材</string>
+
+    <!-- Subtitle of the import sheet, explaining that resizing happens automatically. -->
+    <string name="asset_source_sheet_subtitle">任选一张图片，导入后会自动适配素材尺寸</string>
+
+    <!-- Row of the import sheet that opens the system photo picker. -->
+    <string name="asset_source_gallery_title">相册</string>
+
+    <!-- Hint under the gallery row: the photo picker needs no storage permission. -->
+    <string name="asset_source_gallery_subtitle">从手机照片中选择，无需授权</string>
+
+    <!-- Row of the import sheet that opens the system file manager. -->
+    <string name="asset_source_files_title">文件管理器</string>
+
+    <!-- Hint under the file manager row. -->
+    <string name="asset_source_files_subtitle">浏览下载、网盘等任意目录下的图片</string>
+
+    <!-- Dismisses the import sheet without launching a picker. -->
+    <string name="asset_source_cancel">取消</string>
 
 </resources>

@@ -42,6 +42,29 @@ enum class CustomAssetSlot(
     BGM_AUDIO(
         titleRes = R.string.asset_slot_bgm_title,
     ),
+    ;
+
+    /**
+     * MIME filter for the system document picker. The PNG slots also offer JPG/WEBP/HEIC, because
+     * the import pipeline converts whatever comes back into the geometry the slot requires.
+     */
+    val documentMimeTypes: Array<String>
+        get() =
+            when (this) {
+                CHARACTER_GIF -> arrayOf("image/gif")
+
+                BGM_AUDIO -> arrayOf("audio/*")
+
+                CHARACTER_PNG,
+                PIPE_CAP,
+                PIPE_BODY,
+                BACKGROUND_PNG,
+                -> arrayOf("image/*")
+            }
+
+    /** Only the animated slot relies on the frames of a GIF; every other slot is static art. */
+    val requiresAnimation: Boolean
+        get() = this == CHARACTER_GIF
 }
 
 sealed class ImageValidationResult {
@@ -52,6 +75,8 @@ sealed class ImageValidationResult {
         val height: Int,
         val ratioText: String,
         val warningMessage: String? = null,
+        /** Set when the pipeline scaled/cropped/re-encoded the picked file to fit the slot. */
+        val conversionNote: String? = null,
     ) : ImageValidationResult() {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
@@ -61,7 +86,8 @@ sealed class ImageValidationResult {
                 width == other.width &&
                 height == other.height &&
                 ratioText == other.ratioText &&
-                warningMessage == other.warningMessage
+                warningMessage == other.warningMessage &&
+                conversionNote == other.conversionNote
         }
 
         override fun hashCode(): Int {
@@ -71,6 +97,7 @@ sealed class ImageValidationResult {
             result = HASH_MULTIPLIER * result + height
             result = HASH_MULTIPLIER * result + ratioText.hashCode()
             result = HASH_MULTIPLIER * result + (warningMessage?.hashCode() ?: 0)
+            result = HASH_MULTIPLIER * result + (conversionNote?.hashCode() ?: 0)
             return result
         }
     }
@@ -118,8 +145,11 @@ sealed class AudioValidationResult {
     data class Valid(
         val bytes: ByteArray,
         val fileName: String,
+        /** Extension of the container the bytes really are, not the one the file name claimed. */
         val extension: String,
         val durationMs: Long,
+        /** Set when the file name contradicted the contents, so the dialog can say so. */
+        val formatNote: String? = null,
     ) : AudioValidationResult() {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
@@ -127,7 +157,8 @@ sealed class AudioValidationResult {
             return bytes.contentEquals(other.bytes) &&
                 fileName == other.fileName &&
                 extension == other.extension &&
-                durationMs == other.durationMs
+                durationMs == other.durationMs &&
+                formatNote == other.formatNote
         }
 
         override fun hashCode(): Int {
@@ -135,6 +166,7 @@ sealed class AudioValidationResult {
             result = HASH_MULTIPLIER * result + fileName.hashCode()
             result = HASH_MULTIPLIER * result + extension.hashCode()
             result = HASH_MULTIPLIER * result + durationMs.hashCode()
+            result = HASH_MULTIPLIER * result + (formatNote?.hashCode() ?: 0)
             return result
         }
     }
@@ -147,19 +179,24 @@ sealed class AudioValidationResult {
 
 private const val HASH_MULTIPLIER = 31
 
-object AssetValidator {
-    private val PNG_SIGNATURE =
-        byteArrayOf(
-            0x89.toByte(),
-            0x50,
-            0x4E,
-            0x47,
-            0x0D,
-            0x0A,
-            0x1A,
-            0x0A,
-        )
+/** Hard ceiling on a custom background, matching the limit documented in the upload hint. */
+private const val MAX_BACKGROUND_BYTES = 10 * 1024 * 1024
 
+/** The background canvas is 9:8; the game renders it scrolled, so the ratio cannot drift. */
+private const val BACKGROUND_ASPECT_WIDTH = 9
+private const val BACKGROUND_ASPECT_HEIGHT = 8
+private const val BACKGROUND_ASPECT = 9f / 8f
+private const val BACKGROUND_ASPECT_TOLERANCE = 0.03f
+
+/** Anything narrower than this is upscaled rather than stretched onto the canvas. */
+private const val MIN_BACKGROUND_WIDTH = 1080
+private const val MIN_BACKGROUND_HEIGHT =
+    MIN_BACKGROUND_WIDTH / BACKGROUND_ASPECT_WIDTH * BACKGROUND_ASPECT_HEIGHT
+
+/** Wide enough for any phone screen, small enough that the PNG stays well under the size limit. */
+private const val MAX_BACKGROUND_WIDTH = 1620
+
+object AssetValidator {
     fun validateImage(
         context: Context,
         uri: Uri,
@@ -178,6 +215,18 @@ object AssetValidator {
                         ),
                 )
 
+        return validateImageBytes(context, bytes, slot)
+    }
+
+    /**
+     * Validates already-read image bytes. Split from [validateImage] so the conversion pipeline can
+     * be unit tested without a content resolver.
+     */
+    fun validateImageBytes(
+        context: Context,
+        bytes: ByteArray,
+        slot: CustomAssetSlot,
+    ): ImageValidationResult {
         if (bytes.isEmpty()) {
             return ImageValidationResult.Invalid(
                 errorMessage = context.getString(R.string.asset_error_empty_file_message),
@@ -191,14 +240,14 @@ object AssetValidator {
             }
 
             CustomAssetSlot.BACKGROUND_PNG -> {
-                validateBackgroundPngBytes(context, bytes)
+                validateBackgroundImageBytes(context, bytes)
             }
 
             CustomAssetSlot.CHARACTER_PNG,
             CustomAssetSlot.PIPE_CAP,
             CustomAssetSlot.PIPE_BODY,
             -> {
-                validateFixedSizePng(context, bytes, slot)
+                validateFixedSizeImageBytes(context, bytes, slot)
             }
 
             CustomAssetSlot.BGM_AUDIO -> {
@@ -216,21 +265,18 @@ object AssetValidator {
         }
     }
 
-    private fun isPng(bytes: ByteArray): Boolean {
-        if (bytes.size < 8) return false
-        for (i in PNG_SIGNATURE.indices) {
-            if (bytes[i] != PNG_SIGNATURE[i]) return false
-        }
-        return true
-    }
+    private fun isPng(bytes: ByteArray): Boolean =
+        ImageNormalizer.sniffMimeType(bytes) == ImageNormalizer.MIME_PNG
 
-    private fun isGif(bytes: ByteArray): Boolean {
-        if (bytes.size < 6) return false
-        val h = String(bytes, 0, 6, Charsets.US_ASCII)
-        return h == "GIF87a" || h == "GIF89a"
-    }
+    private fun isGif(bytes: ByteArray): Boolean =
+        ImageNormalizer.sniffMimeType(bytes) == ImageNormalizer.MIME_GIF
 
-    private fun validateFixedSizePng(
+    /**
+     * Accepts any still image and makes it fit the exact size the slot declares. A PNG that is
+     * already exact is stored byte for byte, alpha untouched; everything else is scaled to cover the
+     * target, centre-cropped and re-encoded as PNG.
+     */
+    private fun validateFixedSizeImageBytes(
         context: Context,
         bytes: ByteArray,
         slot: CustomAssetSlot,
@@ -239,81 +285,32 @@ object AssetValidator {
             checkNotNull(slot.expectedPngSize) {
                 "Slot ${slot.name} does not declare a fixed PNG size"
             }
-        return validatePngBytes(context, bytes, expectedSize.width, expectedSize.height)
-    }
-
-    private fun validatePngBytes(
-        context: Context,
-        bytes: ByteArray,
-        expectedW: Int,
-        expectedH: Int,
-    ): ImageValidationResult {
-        if (!isPng(bytes)) {
-            return ImageValidationResult.Invalid(
-                errorMessage = context.getString(R.string.asset_error_not_png_message),
-                suggestion = context.getString(R.string.asset_error_not_png_suggestion),
+        if (isGif(bytes)) return animatedGifInStaticSlot(context)
+        decodeExactPng(bytes, expectedSize.width, expectedSize.height)?.let { exact ->
+            return ImageValidationResult.ValidPng(
+                bytes = bytes,
+                bitmap = exact.asImageBitmap(),
+                width = expectedSize.width,
+                height = expectedSize.height,
+                ratioText = ratioTextOf(context, expectedSize.width, expectedSize.height),
             )
         }
-        val bmp =
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                ?: return ImageValidationResult.Invalid(
-                    errorMessage =
-                        context.getString(
-                            R.string.asset_error_png_decode_failed_message,
-                        ),
-                    suggestion =
-                        context.getString(
-                            R.string.asset_error_png_decode_failed_suggestion,
-                        ),
-                )
-        val w = bmp.width
-        val h = bmp.height
-        val ratioText = formatRatio(w, h).ifEmpty { context.getString(R.string.common_unknown) }
-
-        if (w != expectedW || h != expectedH) {
-            bmp.recycle()
-            return ImageValidationResult.Invalid(
-                actualWidth = w,
-                actualHeight = h,
-                actualRatio = ratioText,
-                errorMessage =
-                    context.getString(
-                        R.string.asset_error_png_wrong_size_message,
-                        w,
-                        h,
-                        ratioText,
-                        expectedW,
-                        expectedH,
-                    ),
-                suggestion =
-                    context.getString(
-                        R.string.asset_error_png_wrong_size_suggestion,
-                        expectedW,
-                        expectedH,
-                    ),
-            )
-        }
-
-        return ImageValidationResult.ValidPng(
-            bytes = bytes,
-            bitmap = bmp.asImageBitmap(),
-            width = w,
-            height = h,
-            ratioText = ratioText,
-        )
+        val converted =
+            ImageNormalizer.toPng(bytes, expectedSize.width, expectedSize.height)
+                ?: return unsupportedImage(context)
+        return converted.toValidationResult(context)
     }
 
-    private fun validateBackgroundPngBytes(
+    /**
+     * Accepts any still image and fits it onto the 9:8 background canvas. A PNG that already meets
+     * the specification is stored byte for byte; anything else is cropped and resized.
+     */
+    private fun validateBackgroundImageBytes(
         context: Context,
         bytes: ByteArray,
     ): ImageValidationResult {
-        if (!isPng(bytes)) {
-            return ImageValidationResult.Invalid(
-                errorMessage = context.getString(R.string.asset_error_background_not_png_message),
-                suggestion = context.getString(R.string.asset_error_background_not_png_suggestion),
-            )
-        }
-        if (bytes.size > 10 * 1024 * 1024) {
+        if (isGif(bytes)) return animatedGifInStaticSlot(context)
+        if (bytes.size > MAX_BACKGROUND_BYTES) {
             return ImageValidationResult.Invalid(
                 errorMessage = context.getString(R.string.asset_error_background_too_large_message),
                 suggestion =
@@ -322,72 +319,121 @@ object AssetValidator {
                     ),
             )
         }
-        val bmp =
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                ?: return ImageValidationResult.Invalid(
-                    errorMessage =
-                        context.getString(
-                            R.string.asset_error_background_decode_failed_message,
-                        ),
-                    suggestion =
-                        context.getString(
-                            R.string.asset_error_background_decode_failed_suggestion,
-                        ),
-                )
-        val w = bmp.width
-        val h = bmp.height
-        val ratioText = formatRatio(w, h).ifEmpty { context.getString(R.string.common_unknown) }
-
-        if (w < 1080 || h < 960) {
-            bmp.recycle()
+        val source = ImageNormalizer.readSource(bytes) ?: return unsupportedImage(context)
+        if (isPng(bytes) && meetsBackgroundSpec(source.width, source.height)) {
+            // Only now is a full decode worth its memory: the bytes are kept as the artist exported.
+            val exact = decodeBitmap(bytes) ?: return unsupportedImage(context)
+            return ImageValidationResult.ValidPng(
+                bytes = bytes,
+                bitmap = exact.asImageBitmap(),
+                width = exact.width,
+                height = exact.height,
+                ratioText = ratioTextOf(context, exact.width, exact.height),
+                warningMessage = checkHorizontalSeamlessWarning(context, exact),
+            )
+        }
+        val targetWidth = backgroundTargetWidth(source.width)
+        val targetHeight = targetWidth / BACKGROUND_ASPECT_WIDTH * BACKGROUND_ASPECT_HEIGHT
+        val converted =
+            ImageNormalizer.toPng(bytes, targetWidth, targetHeight)
+                ?: return unsupportedImage(context)
+        if (converted.bytes.size > MAX_BACKGROUND_BYTES) {
+            converted.bitmap.recycle()
             return ImageValidationResult.Invalid(
-                actualWidth = w,
-                actualHeight = h,
-                actualRatio = ratioText,
-                errorMessage =
-                    context.getString(
-                        R.string.asset_error_background_too_small_message,
-                        w,
-                        h,
-                    ),
+                errorMessage = context.getString(R.string.asset_error_background_too_large_message),
                 suggestion =
                     context.getString(
-                        R.string.asset_error_background_too_small_suggestion,
+                        R.string.asset_error_background_too_large_suggestion,
                     ),
             )
         }
-
-        val actualAspect = w.toFloat() / h.toFloat()
-        val expectedAspect = 9f / 8f // 1.125
-        if (abs(actualAspect - expectedAspect) > 0.03f) {
-            bmp.recycle()
-            return ImageValidationResult.Invalid(
-                actualWidth = w,
-                actualHeight = h,
-                actualRatio = ratioText,
-                errorMessage =
-                    context.getString(
-                        R.string.asset_error_background_aspect_ratio_message,
-                        w,
-                        h,
-                        ratioText,
-                    ),
-                suggestion =
-                    context.getString(
-                        R.string.asset_error_background_aspect_ratio_suggestion,
-                    ),
-            )
-        }
-
-        val warning = checkHorizontalSeamlessWarning(context, bmp)
-        return ImageValidationResult.ValidPng(
-            bytes = bytes,
-            bitmap = bmp.asImageBitmap(),
-            width = w,
-            height = h,
-            ratioText = ratioText,
-            warningMessage = warning,
+        return converted.toValidationResult(
+            context = context,
+            warningMessage = checkHorizontalSeamlessWarning(context, converted.bitmap),
         )
+    }
+
+    private fun meetsBackgroundSpec(
+        width: Int,
+        height: Int,
+    ): Boolean {
+        if (width < MIN_BACKGROUND_WIDTH || height < MIN_BACKGROUND_HEIGHT) return false
+        val aspect = width.toFloat() / height.toFloat()
+        return abs(aspect - BACKGROUND_ASPECT) <= BACKGROUND_ASPECT_TOLERANCE
+    }
+
+    /**
+     * Keeps the 9:8 ratio exact and never re-encodes below [MIN_BACKGROUND_WIDTH] or above
+     * [MAX_BACKGROUND_WIDTH]: a photographic PNG at full camera resolution can blow past the
+     * 10 MB ceiling long before it looks any sharper on a phone.
+     */
+    private fun backgroundTargetWidth(sourceWidth: Int): Int {
+        val clamped = sourceWidth.coerceIn(MIN_BACKGROUND_WIDTH, MAX_BACKGROUND_WIDTH)
+        return clamped / BACKGROUND_ASPECT_WIDTH * BACKGROUND_ASPECT_WIDTH
+    }
+
+    private fun ImageNormalizer.Converted.toValidationResult(
+        context: Context,
+        warningMessage: String? = null,
+    ) = ImageValidationResult.ValidPng(
+        bytes = bytes,
+        bitmap = bitmap.asImageBitmap(),
+        width = width,
+        height = height,
+        ratioText = ratioTextOf(context, width, height),
+        warningMessage = warningMessage ?: missingTransparencyWarning(context),
+        conversionNote =
+            context.getString(
+                R.string.asset_note_auto_fitted,
+                source.formatLabel,
+                source.width,
+                source.height,
+                width,
+                height,
+            ),
+    )
+
+    private fun ratioTextOf(
+        context: Context,
+        width: Int,
+        height: Int,
+    ): String = formatRatio(width, height).ifEmpty { context.getString(R.string.common_unknown) }
+
+    /** Camera formats can never carry an alpha channel, which the sprite art assumes. */
+    private fun ImageNormalizer.Converted.missingTransparencyWarning(context: Context): String? =
+        if (sourceHasAlpha) null else context.getString(R.string.asset_note_no_transparency)
+
+    private fun animatedGifInStaticSlot(context: Context) =
+        ImageValidationResult.Invalid(
+            errorMessage = context.getString(R.string.asset_error_gif_in_static_slot_message),
+            suggestion = context.getString(R.string.asset_error_gif_in_static_slot_suggestion),
+        )
+
+    private fun unsupportedImage(context: Context) =
+        ImageValidationResult.Invalid(
+            errorMessage = context.getString(R.string.asset_error_image_unsupported_message),
+            suggestion = context.getString(R.string.asset_error_image_unsupported_suggestion),
+        )
+
+    private fun decodeBitmap(bytes: ByteArray): Bitmap? =
+        runCatching {
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }.getOrNull()
+
+    /**
+     * Returns the decoded bitmap only when [bytes] is a PNG that already has the exact size the slot
+     * wants. The size comes from the header, so a wrong-sized photo is never decoded at full size
+     * just to be thrown away.
+     */
+    private fun decodeExactPng(
+        bytes: ByteArray,
+        width: Int,
+        height: Int,
+    ): Bitmap? {
+        if (!isPng(bytes)) return null
+        val source = ImageNormalizer.readSource(bytes) ?: return null
+        if (source.width != width || source.height != height) return null
+        return decodeBitmap(bytes)
     }
 
     private fun validateGifBytes(
@@ -511,21 +557,61 @@ object AssetValidator {
                         ),
                 )
         val displayName = queryFileName(context, uri) ?: if (isSfx) "custom_sfx" else "custom_bgm"
-        val ext =
-            detectAudioFormat(bytes, displayName, context.contentResolver.getType(uri))
-                ?: return AudioValidationResult.Invalid(
-                    errorMessage =
-                        context.getString(
-                            R.string.asset_error_audio_unsupported_format_message,
-                            displayName,
-                        ),
-                    suggestion =
-                        context.getString(
-                            R.string.asset_error_audio_unsupported_format_suggestion,
-                        ),
-                )
+        return validateAudioBytes(context, bytes, displayName, isSfx)
+    }
 
-        val tempFile = java.io.File.createTempFile("audio_check_", ".$ext", context.cacheDir)
+    /**
+     * Validates already-read audio bytes. Split from [validateAudio] so the container detection can be
+     * unit tested without a content resolver.
+     *
+     * The format comes from the file signature and never from the file name, so a clip that was
+     * renamed on the way here (a `.mp3` holding a WAV stream, or a file with no extension at all) is
+     * still imported under the container it really is.
+     */
+    fun validateAudioBytes(
+        context: Context,
+        bytes: ByteArray,
+        displayName: String,
+        isSfx: Boolean = false,
+    ): AudioValidationResult {
+        val format =
+            when (val sniffed = AudioFormatSniffer.sniff(bytes)) {
+                is AudioSniffResult.Supported -> {
+                    sniffed.format
+                }
+
+                is AudioSniffResult.Unsupported -> {
+                    return AudioValidationResult.Invalid(
+                        errorMessage =
+                            context.getString(
+                                R.string.asset_error_audio_actual_format_message,
+                                sniffed.label,
+                                displayName,
+                            ),
+                        suggestion =
+                            context.getString(
+                                R.string.asset_error_audio_unsupported_format_suggestion,
+                            ),
+                    )
+                }
+
+                AudioSniffResult.Unknown -> {
+                    return AudioValidationResult.Invalid(
+                        errorMessage =
+                            context.getString(
+                                R.string.asset_error_audio_unsupported_format_message,
+                                displayName,
+                            ),
+                        suggestion =
+                            context.getString(
+                                R.string.asset_error_audio_unsupported_format_suggestion,
+                            ),
+                    )
+                }
+            }
+
+        val tempFile =
+            java.io.File.createTempFile("audio_check_", ".${format.extension}", context.cacheDir)
         return try {
             tempFile.writeBytes(bytes)
             val retriever = MediaMetadataRetriever()
@@ -575,8 +661,18 @@ object AssetValidator {
                 AudioValidationResult.Valid(
                     bytes = bytes,
                     fileName = displayName,
-                    extension = ext,
+                    extension = format.extension,
                     durationMs = durationMs,
+                    formatNote =
+                        if (AudioFormatSniffer.contradicts(displayName, format)) {
+                            context.getString(
+                                R.string.asset_audio_format_mismatch_note,
+                                displayName,
+                                format.label,
+                            )
+                        } else {
+                            null
+                        },
                 )
             } finally {
                 retriever.release()
@@ -588,50 +684,6 @@ object AssetValidator {
             )
         } finally {
             tempFile.delete()
-        }
-    }
-
-    private fun detectAudioFormat(
-        bytes: ByteArray,
-        name: String,
-        mime: String?,
-    ): String? {
-        if (bytes.size >= 12 &&
-            bytes[0] == 'R'.code.toByte() && bytes[1] == 'I'.code.toByte() &&
-            bytes[2] == 'F'.code.toByte() && bytes[3] == 'F'.code.toByte() &&
-            bytes[8] == 'W'.code.toByte() && bytes[9] == 'A'.code.toByte() &&
-            bytes[10] == 'V'.code.toByte() && bytes[11] == 'E'.code.toByte()
-        ) {
-            return "wav"
-        }
-
-        if (bytes.size >= 4 &&
-            bytes[0] == 'O'.code.toByte() && bytes[1] == 'g'.code.toByte() &&
-            bytes[2] == 'g'.code.toByte() && bytes[3] == 'S'.code.toByte()
-        ) {
-            return "ogg"
-        }
-
-        if (bytes.size >= 3 &&
-            bytes[0] == 'I'.code.toByte() && bytes[1] == 'D'.code.toByte() &&
-            bytes[2] == '3'.code.toByte()
-        ) {
-            return "mp3"
-        }
-
-        if (bytes.size >= 2 &&
-            (bytes[0].toInt() and 0xFF) == 0xFF &&
-            (bytes[1].toInt() and 0xE0) == 0xE0
-        ) {
-            return "mp3"
-        }
-
-        val lower = name.lowercase()
-        return when {
-            lower.endsWith(".mp3") || mime == "audio/mpeg" || mime == "audio/mp3" -> "mp3"
-            lower.endsWith(".wav") || mime == "audio/wav" || mime == "audio/x-wav" -> "wav"
-            lower.endsWith(".ogg") || mime == "audio/ogg" || mime == "application/ogg" -> "ogg"
-            else -> null
         }
     }
 

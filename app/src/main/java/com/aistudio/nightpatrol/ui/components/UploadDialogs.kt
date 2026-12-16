@@ -35,7 +35,9 @@ import com.aistudio.nightpatrol.media.CustomAssetSlot
 import com.aistudio.nightpatrol.media.ImageValidationResult
 import com.aistudio.nightpatrol.ui.theme.NightBg
 import com.aistudio.nightpatrol.ui.theme.NightBorder
+import com.aistudio.nightpatrol.ui.theme.NightBorderStrong
 import com.aistudio.nightpatrol.ui.theme.NightCard
+import com.aistudio.nightpatrol.ui.theme.NightControl
 import com.aistudio.nightpatrol.ui.theme.NightDanger
 import com.aistudio.nightpatrol.ui.theme.NightGold
 import com.aistudio.nightpatrol.ui.theme.NightInk
@@ -82,6 +84,7 @@ fun ImageValidationPreviewDialog(
                             width = result.width,
                             height = result.height,
                             ratioText = result.ratioText,
+                            conversionNote = result.conversionNote,
                             warningMessage = result.warningMessage,
                         ) {
                             PixelSquareBitmap(
@@ -176,6 +179,7 @@ private fun ValidImagePreview(
     width: Int,
     height: Int,
     ratioText: String,
+    conversionNote: String? = null,
     warningMessage: String? = null,
     footer: (@Composable () -> Unit)? = null,
     preview: @Composable () -> Unit,
@@ -205,6 +209,24 @@ private fun ValidImagePreview(
         fontWeight = FontWeight.SemiBold,
     )
     footer?.invoke()
+    if (conversionNote != null) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Surface(
+            color = NightControl,
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, NightBorderStrong),
+        ) {
+            Text(
+                text = conversionNote,
+                color = NightGold,
+                fontSize = 12.sp,
+                modifier =
+                    Modifier
+                        .padding(10.dp)
+                        .testTag("asset_conversion_note"),
+            )
+        }
+    }
     if (warningMessage != null) {
         Spacer(modifier = Modifier.height(8.dp))
         Surface(
@@ -293,6 +315,24 @@ fun AudioValidationPreviewDialog(
                             color = NightGold,
                             fontSize = 13.sp,
                         )
+                        result.formatNote?.let { note ->
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Surface(
+                                color = NightControl,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, NightBorderStrong),
+                            ) {
+                                Text(
+                                    text = note,
+                                    color = NightGold,
+                                    fontSize = 12.sp,
+                                    modifier =
+                                        Modifier
+                                            .padding(10.dp)
+                                            .testTag("audio_format_note"),
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.asset_audio_confirm_hint_short),

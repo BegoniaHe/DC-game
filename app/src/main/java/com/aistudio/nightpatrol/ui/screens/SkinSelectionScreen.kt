@@ -2,7 +2,9 @@ package com.aistudio.nightpatrol.ui.screens
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -57,12 +59,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.nightpatrol.R
 import com.aistudio.nightpatrol.media.CustomAssetSlot
-import com.aistudio.nightpatrol.media.ImageValidationResult
 import com.aistudio.nightpatrol.model.AppSettingsState
 import com.aistudio.nightpatrol.model.BackgroundSkin
 import com.aistudio.nightpatrol.model.CharacterSkin
 import com.aistudio.nightpatrol.model.ObstacleSkin
 import com.aistudio.nightpatrol.model.SkinCategory
+import com.aistudio.nightpatrol.ui.components.AssetSourceSheet
 import com.aistudio.nightpatrol.ui.components.CharacterPreviewBox
 import com.aistudio.nightpatrol.ui.components.FlootBox
 import com.aistudio.nightpatrol.ui.components.FlootPrimaryButton
@@ -96,6 +98,21 @@ import kotlinx.coroutines.flow.drop
 /** Cross-fade length when the highlighted skin card changes. */
 private const val SKIN_SELECT_TRANSITION_MS = 140
 
+private const val GIF_MIME_TYPE = "image/gif"
+
+/**
+ * Mirrors [CustomAssetSlot.documentMimeTypes] for the system photo picker: the animated slot only
+ * offers GIFs, while every still-image slot accepts whatever the import pipeline can decode.
+ */
+private fun CustomAssetSlot.photoPickerRequest(): PickVisualMediaRequest =
+    PickVisualMediaRequest(
+        if (requiresAnimation) {
+            PickVisualMedia.SingleMimeType(GIF_MIME_TYPE)
+        } else {
+            PickVisualMedia.ImageOnly
+        },
+    )
+
 @Composable
 fun SkinSelectionScreen(
     category: SkinCategory,
@@ -125,29 +142,52 @@ fun SkinSelectionScreen(
         )
     }
 
-    var pendingSlotForPicker by remember { mutableStateOf<CustomAssetSlot?>(null) }
+    // The slot is remembered across a configuration change, because the system picker runs in front
+    // of this screen and can outlive it.
+    var pendingSlotForPicker by rememberSaveable { mutableStateOf<CustomAssetSlot?>(null) }
+    var sourceSheetVisible by rememberSaveable { mutableStateOf(false) }
+
+    fun acceptPickedImage(uri: Uri?) {
+        val slot = pendingSlotForPicker
+        pendingSlotForPicker = null
+        if (uri != null && slot != null) {
+            onPickImage(uri, slot)
+        }
+    }
+
+    // Gallery route: the system photo picker needs no storage permission and shows recent shots.
+    val galleryLauncher =
+        rememberLauncherForActivityResult(
+            contract = PickVisualMedia(),
+            onResult = ::acceptPickedImage,
+        )
+
+    // File route: the document picker reaches any folder, filtered to the formats the slot accepts.
     val documentLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocument(),
-        ) { uri ->
-            val slot = pendingSlotForPicker
-            if (uri != null && slot != null) {
-                onPickImage(uri, slot)
-            }
-        }
+            onResult = ::acceptPickedImage,
+        )
 
     fun launchPicker(slot: CustomAssetSlot) {
         onPlayButtonSfx()
         pendingSlotForPicker = slot
-        val mime =
-            if (slot ==
-                CustomAssetSlot.CHARACTER_GIF
-            ) {
-                arrayOf("image/gif")
-            } else {
-                arrayOf("image/png")
-            }
-        documentLauncher.launch(mime)
+        sourceSheetVisible = true
+    }
+
+    if (sourceSheetVisible) {
+        val slot = pendingSlotForPicker
+        AssetSourceSheet(
+            onDismissRequest = { sourceSheetVisible = false },
+            onPickFromGallery = {
+                sourceSheetVisible = false
+                slot?.let { galleryLauncher.launch(it.photoPickerRequest()) }
+            },
+            onPickFromFiles = {
+                sourceSheetVisible = false
+                slot?.let { documentLauncher.launch(it.documentMimeTypes) }
+            },
+        )
     }
 
     pendingImageUpload?.let { pending ->

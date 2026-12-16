@@ -116,8 +116,9 @@ private fun DrawScope.drawPipes(
     scale: Float,
 ) {
     val pipeW = (GameConstants.PIPE_WIDTH * scale).roundToInt().coerceAtLeast(1)
-    val capH = (pipeW * pipes.capUpright.aspect()).roundToInt().coerceAtLeast(1)
-    val bodyTileH = (pipeW * pipes.body.aspect()).roundToInt().coerceAtLeast(1)
+    // Widths are fixed by the gap; heights must follow each asset's height/width ratio.
+    val capH = (pipeW * pipes.capUpright.heightPerWidth()).roundToInt().coerceAtLeast(1)
+    val bodyTileH = (pipeW * pipes.body.heightPerWidth()).roundToInt().coerceAtLeast(1)
     val screenH = size.height.roundToInt()
 
     for (pipe in simulation.pipes) {
@@ -259,6 +260,9 @@ private fun DrawScope.drawArtwork(
 }
 
 private fun ImageBitmap.aspect(): Float = width.toFloat() / height.toFloat()
+
+/** Height the image needs when it is drawn at a fixed width. */
+private fun ImageBitmap.heightPerWidth(): Float = height.toFloat() / width.toFloat()
 
 private const val SEAM_OVERLAP_PX = 1
 private const val TWO_PI = 2f * PI.toFloat()

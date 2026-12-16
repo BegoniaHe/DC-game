@@ -1,13 +1,11 @@
 package com.aistudio.nightpatrol.viewmodel
 
+import android.app.Application
 import android.net.Uri
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import com.aistudio.nightpatrol.data.GamePreferencesRepository
-import com.aistudio.nightpatrol.di.AppContainer
+import com.aistudio.nightpatrol.data.SfxSlot
 import com.aistudio.nightpatrol.media.AssetValidator
 import com.aistudio.nightpatrol.media.AudioValidationResult
 import com.aistudio.nightpatrol.media.CustomAssetSlot
@@ -22,23 +20,46 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A validated image waiting for the user to confirm replacing the current asset. */
+/** Which audio slot the player is replacing. */
+enum class AudioUploadKind {
+    BGM,
+    JUMP_SFX,
+    CRASH_SFX,
+    ;
+
+    val sfxSlot: SfxSlot?
+        get() =
+            when (this) {
+                BGM -> null
+                JUMP_SFX -> SfxSlot.JUMP
+                CRASH_SFX -> SfxSlot.CRASH
+            }
+}
+
+/** An image the player picked that is waiting for confirmation before it replaces the current one. */
 data class PendingImageUpload(
     val slot: CustomAssetSlot,
     val result: ImageValidationResult,
 )
 
-/** Single ViewModel for the whole app: every screen reads the same persisted state. */
+/** An audio file the player picked that is waiting for confirmation. */
+data class PendingAudioUpload(
+    val kind: AudioUploadKind,
+    val result: AudioValidationResult,
+)
+
 class MainViewModel(
-    private val repository: GamePreferencesRepository,
-    private val audioManager: GameAudioManager,
-    private val assetValidator: AssetValidator,
-    private val vibrationHelper: VibrationHelper,
-) : ViewModel() {
+    application: Application,
+) : AndroidViewModel(application) {
+    private val repository = GamePreferencesRepository(application)
+    private val audioManager = GameAudioManager(application)
+
     val appState: StateFlow<AppSettingsState> =
         repository.stateFlow.stateIn(
             scope = viewModelScope,
@@ -49,22 +70,26 @@ class MainViewModel(
     private val _pendingImageUpload = MutableStateFlow<PendingImageUpload?>(null)
     val pendingImageUpload: StateFlow<PendingImageUpload?> = _pendingImageUpload.asStateFlow()
 
-    private val _pendingAudioUpload = MutableStateFlow<AudioValidationResult?>(null)
-    val pendingAudioUpload: StateFlow<AudioValidationResult?> = _pendingAudioUpload.asStateFlow()
+    private val _pendingAudioUpload = MutableStateFlow<PendingAudioUpload?>(null)
+    val pendingAudioUpload: StateFlow<PendingAudioUpload?> = _pendingAudioUpload.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            appState.collect { state ->
+        appState
+            .onEach { state ->
                 audioManager.syncConfig(
                     bgmEnabled = state.bgmEnabled,
                     bgmVolume = state.bgmVolume,
                     customBgmPath = state.customBgmPath,
                     sfxEnabled = state.sfxEnabled,
                     sfxVolume = state.sfxVolume,
+                    masterVolume = state.masterVolume,
+                    customJumpSfxPath = state.customJumpSfxPath,
+                    customCrashSfxPath = state.customCrashSfxPath,
                 )
-            }
-        }
+            }.launchIn(viewModelScope)
     }
+
+    // region Sound effects
 
     fun playButtonSfx() = audioManager.playSfx(SfxType.BUTTON)
 
@@ -76,76 +101,63 @@ class MainViewModel(
 
     fun playGameOverSfx() = audioManager.playSfx(SfxType.GAME_OVER)
 
-    fun triggerCollisionVibration() = vibrationHelper.vibrateCollision()
+    fun triggerCollisionVibration() {
+        VibrationHelper.vibrateCollision(getApplication())
+    }
 
     fun onAppForegroundChanged(foreground: Boolean) {
         audioManager.onForegroundChanged(foreground)
     }
 
-    fun setDifficulty(difficulty: Difficulty) {
-        viewModelScope.launch { repository.setDifficulty(difficulty) }
-    }
+    // endregion
 
-    fun applyCharacterSkin(id: String) {
-        viewModelScope.launch { repository.setSelectedCharacter(id) }
-    }
+    // region Preferences
 
-    fun applyObstacleSkin(id: String) {
-        viewModelScope.launch { repository.setSelectedObstacle(id) }
-    }
+    fun setDifficulty(difficulty: Difficulty) = update { setDifficulty(difficulty) }
 
-    fun applyBackgroundSkin(id: String) {
-        viewModelScope.launch { repository.setSelectedBackground(id) }
-    }
+    fun applyCharacterSkin(id: String) = update { setSelectedCharacter(id) }
 
-    fun restoreDefaultBackground() {
-        viewModelScope.launch { repository.restoreDefaultBackground() }
-    }
+    fun applyObstacleSkin(id: String) = update { setSelectedObstacle(id) }
 
-    fun updateCustomPngName(name: String) {
-        viewModelScope.launch { repository.saveCustomPngName(name) }
-    }
+    fun applyBackgroundSkin(id: String) = update { setSelectedBackground(id) }
 
-    fun updateCustomGifName(name: String) {
-        viewModelScope.launch { repository.saveCustomGifName(name) }
-    }
+    fun updateCustomPngName(name: String) = update { saveCustomPngName(name) }
 
-    fun setBgmEnabled(enabled: Boolean) {
-        viewModelScope.launch { repository.setBgmEnabled(enabled) }
-    }
+    fun updateCustomGifName(name: String) = update { saveCustomGifName(name) }
 
-    fun setBgmVolume(volume: Float) {
-        viewModelScope.launch { repository.setBgmVolume(volume) }
-    }
+    fun setBgmEnabled(enabled: Boolean) = update { setBgmEnabled(enabled) }
 
-    fun setSfxEnabled(enabled: Boolean) {
-        viewModelScope.launch { repository.setSfxEnabled(enabled) }
-    }
+    fun setBgmVolume(volume: Float) = update { setBgmVolume(volume) }
 
-    fun setSfxVolume(volume: Float) {
-        viewModelScope.launch { repository.setSfxVolume(volume) }
-    }
+    fun setSfxEnabled(enabled: Boolean) = update { setSfxEnabled(enabled) }
 
-    fun restoreDefaultBgm() {
-        viewModelScope.launch { repository.restoreDefaultBgm() }
-    }
+    fun setSfxVolume(volume: Float) = update { setSfxVolume(volume) }
+
+    fun setMasterVolume(volume: Float) = update { setMasterVolume(volume) }
+
+    fun restoreDefaultBgm() = update { restoreDefaultBgm() }
+
+    fun restoreDefaultJumpSfx() = update { restoreDefaultSfx(SfxSlot.JUMP) }
+
+    fun restoreDefaultCrashSfx() = update { restoreDefaultSfx(SfxSlot.CRASH) }
 
     fun recordScore(
         difficulty: Difficulty,
         score: Int,
-    ) {
-        viewModelScope.launch { repository.recordScore(difficulty, score) }
-    }
+    ) = update { recordScore(difficulty, score) }
 
-    /** Validates the picked image off the main thread and stages it for confirmation. */
+    // endregion
+
+    // region Custom asset uploads
+
     fun validatePickedImage(
         uri: Uri,
         slot: CustomAssetSlot,
     ) {
         viewModelScope.launch {
             val result =
-                withContext(Dispatchers.Default) {
-                    assetValidator.validateImage(uri, slot)
+                withContext(Dispatchers.IO) {
+                    AssetValidator.validateImage(getApplication(), uri, slot)
                 }
             _pendingImageUpload.value = PendingImageUpload(slot, result)
         }
@@ -156,7 +168,7 @@ class MainViewModel(
         viewModelScope.launch {
             when (val result = pending.result) {
                 is ImageValidationResult.ValidPng -> {
-                    savePngAsset(pending.slot, result.bytes)
+                    savePngForSlot(pending.slot, result.bytes)
                 }
 
                 is ImageValidationResult.ValidGif -> {
@@ -166,10 +178,29 @@ class MainViewModel(
                 }
 
                 is ImageValidationResult.Invalid -> {
-                    // Nothing to persist: an invalid pick can only be dismissed.
+                    Unit
                 }
             }
             _pendingImageUpload.value = null
+        }
+    }
+
+    private suspend fun savePngForSlot(
+        slot: CustomAssetSlot,
+        bytes: ByteArray,
+    ) {
+        when (slot) {
+            CustomAssetSlot.CHARACTER_PNG -> repository.saveCustomPng(bytes)
+
+            CustomAssetSlot.PIPE_CAP -> repository.saveCustomPipeCap(bytes)
+
+            CustomAssetSlot.PIPE_BODY -> repository.saveCustomPipeBody(bytes)
+
+            CustomAssetSlot.BACKGROUND_PNG -> repository.saveCustomBackground(bytes)
+
+            CustomAssetSlot.CHARACTER_GIF,
+            CustomAssetSlot.BGM_AUDIO,
+            -> Unit
         }
     }
 
@@ -177,19 +208,34 @@ class MainViewModel(
         _pendingImageUpload.value = null
     }
 
-    fun validatePickedAudio(uri: Uri) {
+    fun validatePickedAudio(
+        uri: Uri,
+        kind: AudioUploadKind,
+    ) {
         viewModelScope.launch {
-            _pendingAudioUpload.value =
-                withContext(Dispatchers.Default) {
-                    assetValidator.validateAudio(uri)
+            val result =
+                withContext(Dispatchers.IO) {
+                    AssetValidator.validateAudio(
+                        getApplication(),
+                        uri,
+                        isSfx =
+                            kind != AudioUploadKind.BGM,
+                    )
                 }
+            _pendingAudioUpload.value = PendingAudioUpload(kind, result)
         }
     }
 
     fun confirmAudioUpload() {
-        val result = _pendingAudioUpload.value as? AudioValidationResult.Valid ?: return
+        val pending = _pendingAudioUpload.value ?: return
+        val result = pending.result as? AudioValidationResult.Valid ?: return
         viewModelScope.launch {
-            repository.saveCustomBgm(result.bytes, result.fileName, result.extension)
+            val sfxSlot = pending.kind.sfxSlot
+            if (sfxSlot == null) {
+                repository.saveCustomBgm(result.bytes, result.fileName, result.extension)
+            } else {
+                repository.saveCustomSfx(sfxSlot, result.bytes, result.fileName, result.extension)
+            }
             _pendingAudioUpload.value = null
         }
     }
@@ -198,34 +244,13 @@ class MainViewModel(
         _pendingAudioUpload.value = null
     }
 
+    // endregion
+
+    private fun update(block: suspend GamePreferencesRepository.() -> Unit) {
+        viewModelScope.launch { repository.block() }
+    }
+
     override fun onCleared() {
         audioManager.release()
-    }
-
-    private suspend fun savePngAsset(
-        slot: CustomAssetSlot,
-        bytes: ByteArray,
-    ) {
-        when (slot) {
-            CustomAssetSlot.CHARACTER_PNG -> repository.saveCustomPng(bytes)
-            CustomAssetSlot.PIPE_CAP -> repository.saveCustomPipeCap(bytes)
-            CustomAssetSlot.PIPE_BODY -> repository.saveCustomPipeBody(bytes)
-            CustomAssetSlot.BACKGROUND_PNG -> repository.saveCustomBackground(bytes)
-            CustomAssetSlot.CHARACTER_GIF, CustomAssetSlot.BGM_AUDIO -> Unit
-        }
-    }
-
-    companion object {
-        fun factory(container: AppContainer): ViewModelProvider.Factory =
-            viewModelFactory {
-                initializer {
-                    MainViewModel(
-                        repository = container.preferencesRepository,
-                        audioManager = container.audioManager,
-                        assetValidator = container.assetValidator,
-                        vibrationHelper = container.vibrationHelper,
-                    )
-                }
-            }
     }
 }

@@ -10,9 +10,7 @@ import com.aistudio.nightpatrol.ui.theme.NightPatrolTheme
 import com.aistudio.nightpatrol.viewmodel.MainViewModel
 
 class MainActivity : ComponentActivity() {
-    private val viewModel: MainViewModel by viewModels {
-        MainViewModel.factory((application as NightPatrolApplication).container)
-    }
+    private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -26,11 +24,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        viewModel.onAppForegroundChanged(true)
+        viewModel.onAppForegroundChanged(foreground = true)
     }
 
     override fun onPause() {
         super.onPause()
-        viewModel.onAppForegroundChanged(false)
+        viewModel.onAppForegroundChanged(foreground = false)
     }
 }

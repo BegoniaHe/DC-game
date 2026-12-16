@@ -1,47 +1,77 @@
 package com.aistudio.nightpatrol.media
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.annotation.RequiresApi
 
-/**
- * Best-effort haptic feedback.
- *
- * Every call fails silently: vibrating is a nicety, never a reason to crash the game.
- */
-class VibrationHelper(
-    private val context: Context,
-) {
-    private val appContext: Context = context.applicationContext
+object VibrationHelper {
+    /** Duration of the haptic pulse fired when the player crashes into an obstacle. */
+    const val COLLISION_DURATION_MS = 120L
 
-    fun vibrateCollision(durationMs: Long = COLLISION_DURATION_MS) {
+    fun vibrateCollision(context: Context) = vibrateCollision(context, COLLISION_DURATION_MS)
+
+    fun vibrateCollision(
+        context: Context,
+        durationMs: Long,
+    ) {
         runCatching {
-            val vibrator = vibrator() ?: return
+            val vibrator = resolveVibrator(context) ?: return
             if (!vibrator.hasVibrator()) return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator.vibrate(
-                    VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE),
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                vibrator.vibrate(durationMs)
-            }
+            vibrate(vibrator, durationMs)
         }
     }
 
-    private fun vibrator(): Vibrator? =
+    private fun resolveVibrator(context: Context): Vibrator? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val manager =
-                appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
             manager?.defaultVibrator
         } else {
             @Suppress("DEPRECATION")
-            appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
 
-    private companion object {
-        const val COLLISION_DURATION_MS = 120L
+    private fun vibrate(
+        vibrator: Vibrator,
+        durationMs: Long,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val attributes =
+                VibrationAttributes
+                    .Builder()
+                    .setUsage(VibrationAttributes.USAGE_MEDIA)
+                    .build()
+            vibrator.vibrate(oneShot(durationMs, vibrator), attributes)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(oneShot(durationMs, vibrator), LEGACY_AUDIO_ATTRIBUTES)
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(durationMs)
+        }
     }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun oneShot(
+        durationMs: Long,
+        vibrator: Vibrator,
+    ): VibrationEffect {
+        val amplitude =
+            if (vibrator.hasAmplitudeControl()) MAX_AMPLITUDE else VibrationEffect.DEFAULT_AMPLITUDE
+        return VibrationEffect.createOneShot(durationMs, amplitude)
+    }
+
+    private val LEGACY_AUDIO_ATTRIBUTES: AudioAttributes =
+        AudioAttributes
+            .Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+    private const val MAX_AMPLITUDE = 255
 }

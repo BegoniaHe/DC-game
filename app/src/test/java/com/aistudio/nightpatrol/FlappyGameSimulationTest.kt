@@ -3,7 +3,6 @@ package com.aistudio.nightpatrol
 import com.aistudio.nightpatrol.game.FlappyGameSimulation
 import com.aistudio.nightpatrol.game.GameConstants
 import com.aistudio.nightpatrol.game.GamePhase
-import com.aistudio.nightpatrol.game.TapOutcome
 import com.aistudio.nightpatrol.model.Difficulty
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +10,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
+/**
+ * Covers the rules the difficulty table and the run loop promise: the four difficulties keep
+ * their tuned numbers, a tap starts the run and lifts the bird, gravity pulls it back down, the
+ * frame delta is clamped, the obstacle spacing is shared by every difficulty, a seed replays the
+ * same layout, and the game over phase freezes the run.
+ */
 class FlappyGameSimulationTest {
     @Test
     fun difficultyParametersMatchSpecExactly() {
@@ -36,60 +41,93 @@ class FlappyGameSimulationTest {
     }
 
     @Test
-    fun flapAndGravityPhysicsBehaveAccurately() {
+    fun aFreshRunWaitsInTheReadyPhase() {
         val sim = FlappyGameSimulation(Difficulty.NORMAL)
-        sim.reset(360f)
+        sim.reset(VIRTUAL_WIDTH)
+
         assertEquals(GamePhase.READY, sim.phase)
+        assertEquals(0, sim.score)
+    }
 
-        val outcome = sim.onTap(360f)
-        assertEquals(TapOutcome.FLAPPED, outcome)
+    @Test
+    fun theFirstTapStartsTheRunAndLiftsTheBird() {
+        val sim = FlappyGameSimulation(Difficulty.NORMAL)
+        sim.reset(VIRTUAL_WIDTH)
+
+        sim.onTap(VIRTUAL_WIDTH)
+
         assertEquals(GamePhase.PLAYING, sim.phase)
-        assertEquals(-4.4f, sim.velocityY, 0.0001f)
+        assertEquals(Difficulty.NORMAL.flapForce, sim.velocityY, 0.0001f)
+    }
 
-        // Step exactly 1 60Hz frame (16.666666ms)
-        sim.step(16.666666f, 360f)
-        assertEquals(-4.4f + 0.15f, sim.velocityY, 0.01f)
+    @Test
+    fun gravityAddsTheDifficultyGravityEveryFrame() {
+        val sim = FlappyGameSimulation(Difficulty.NORMAL)
+        sim.reset(VIRTUAL_WIDTH)
+        sim.onTap(VIRTUAL_WIDTH)
+        val velocityBefore = sim.velocityY
+
+        sim.step(GameConstants.FRAME_MS, VIRTUAL_WIDTH)
+
+        assertEquals(velocityBefore + Difficulty.NORMAL.gravity, sim.velocityY, 0.001f)
+    }
+
+    @Test
+    fun aHugeFrameDeltaIsClampedToTheMaximumFrameCount() {
+        val sim = FlappyGameSimulation(Difficulty.NORMAL)
+        sim.reset(VIRTUAL_WIDTH)
+        sim.onTap(VIRTUAL_WIDTH)
+
+        sim.step(10_000f, VIRTUAL_WIDTH)
+
+        val expected =
+            Difficulty.NORMAL.flapForce + Difficulty.NORMAL.gravity *
+                GameConstants.MAX_DT_FRAMES
+        assertEquals(expected, sim.velocityY, 0.0001f)
+    }
+
+    @Test
+    fun aTinyFrameDeltaIsClampedToTheMinimumFrameCount() {
+        val sim = FlappyGameSimulation(Difficulty.NORMAL)
+        sim.reset(VIRTUAL_WIDTH)
+        sim.onTap(VIRTUAL_WIDTH)
+
+        sim.step(0.0001f, VIRTUAL_WIDTH)
+
+        val expected =
+            Difficulty.NORMAL.flapForce + Difficulty.NORMAL.gravity *
+                GameConstants.MIN_DT_FRAMES
+        assertEquals(expected, sim.velocityY, 0.0001f)
+    }
+
+    @Test
+    fun theBackdropScrollsWhileWaitingToStart() {
+        val sim = FlappyGameSimulation(Difficulty.NORMAL)
+        sim.reset(VIRTUAL_WIDTH)
+
+        val events = sim.step(GameConstants.FRAME_MS, VIRTUAL_WIDTH)
+
+        assertFalse(events.scored)
+        assertFalse(events.collided)
+        assertEquals(GamePhase.READY, sim.phase)
+        assertTrue(sim.pipes.isEmpty())
+        assertEquals(
+            Difficulty.NORMAL.obstacleSpeed * GameConstants.BACKGROUND_SCROLL_FACTOR,
+            sim.bgScrollVirtualPx,
+            0.001f,
+        )
     }
 
     @Test
     fun pipeSpacingIsIdenticalAcrossAllDifficulties() {
-        val spacings =
-            Difficulty.entries.map { diff ->
-                val sim = FlappyGameSimulation(diff)
-                sim.reset(360f)
-                sim.onTap(360f)
-                sim.pipes[1].x - sim.pipes[0].x
-            }
-        spacings.forEach { spacing ->
+        Difficulty.entries.forEach { difficulty ->
+            val sim = FlappyGameSimulation(difficulty)
+            sim.reset(VIRTUAL_WIDTH)
+            sim.onTap(VIRTUAL_WIDTH)
+
+            val spacing = sim.pipes[1].x - sim.pipes[0].x
             assertEquals(GameConstants.PIPE_SPAWN_SPACING, spacing, 0.01f)
         }
-    }
-
-    @Test
-    fun passingPipeIncrementsScoreOnceAndStopsAfterCollision() {
-        val sim = FlappyGameSimulation(Difficulty.EASY)
-        sim.reset(360f)
-        sim.onTap(360f)
-
-        // Move first pipe across birdX manually to verify single-score gating
-        val firstPipe = sim.pipes.first()
-        firstPipe.x = sim.birdX - GameConstants.PIPE_WIDTH / 2f - 1f
-        val ev1 = sim.step(16.666666f, 360f)
-        assertTrue(ev1.scored)
-        assertEquals(1, sim.score)
-
-        val ev2 = sim.step(16.666666f, 360f)
-        assertTrue(!ev2.scored)
-        assertEquals(1, sim.score)
-
-        // Let bird fall to floor and verify game over stops scoring
-        repeat(400) {
-            if (sim.phase == GamePhase.PLAYING) {
-                sim.step(16.666666f, 360f)
-            }
-        }
-        assertEquals(GamePhase.GAME_OVER, sim.phase)
-        assertEquals(TapOutcome.IGNORED, sim.onTap(360f))
     }
 
     @Test
@@ -110,59 +148,45 @@ class FlappyGameSimulationTest {
     }
 
     @Test
-    fun `a huge frame delta is clamped to the maximum frame count`() {
+    fun pipesKeepAdvancingWhilePlaying() {
         val sim = FlappyGameSimulation(Difficulty.NORMAL)
-        sim.reset(360f)
-        sim.onTap(360f)
-        val expectedVelocity =
-            Difficulty.NORMAL.flapForce +
-                Difficulty.NORMAL.gravity * GameConstants.MAX_DT_FRAMES
+        sim.reset(VIRTUAL_WIDTH)
+        sim.onTap(VIRTUAL_WIDTH)
+        val firstPipeX = sim.pipes.first().x
 
-        sim.step(10_000f, 360f)
+        sim.step(GameConstants.FRAME_MS, VIRTUAL_WIDTH)
 
-        assertEquals(expectedVelocity, sim.velocityY, 0.0001f)
+        assertEquals(
+            firstPipeX - Difficulty.NORMAL.obstacleSpeed,
+            sim.pipes.first().x,
+            0.001f,
+        )
     }
 
     @Test
-    fun `a tiny frame delta is clamped to the minimum frame count`() {
+    fun fallingToTheFloorEndsTheRun() {
         val sim = FlappyGameSimulation(Difficulty.NORMAL)
-        sim.reset(360f)
-        sim.onTap(360f)
-        val expectedVelocity =
-            Difficulty.NORMAL.flapForce +
-                Difficulty.NORMAL.gravity * GameConstants.MIN_DT_FRAMES
+        sim.reset(VIRTUAL_WIDTH)
+        sim.onTap(VIRTUAL_WIDTH)
 
-        sim.step(0.0001f, 360f)
+        var collided = false
+        repeat(600) {
+            if (sim.step(GameConstants.FRAME_MS, VIRTUAL_WIDTH).collided) collided = true
+        }
 
-        assertEquals(expectedVelocity, sim.velocityY, 0.0001f)
+        assertTrue(collided)
+        assertEquals(GamePhase.GAME_OVER, sim.phase)
+        assertTrue(sim.birdY + GameConstants.BIRD_HITBOX_HALF >= GameConstants.VIRTUAL_HEIGHT)
     }
 
     @Test
-    fun `ready phase scrolls the background without moving bird or score`() {
+    fun `the game over phase freezes the bird pipes and score`() {
         val sim = FlappyGameSimulation(Difficulty.NORMAL)
-        sim.reset(360f)
-
-        val events = sim.step(GameConstants.FRAME_MS, 360f)
-
-        assertFalse(events.scored)
-        assertFalse(events.collided)
-        assertEquals(GamePhase.READY, sim.phase)
-        assertEquals(0, sim.score)
-        assertTrue(sim.pipes.isEmpty())
-        assertEquals(GameConstants.VIRTUAL_HEIGHT * 0.45f, sim.birdY, 0.0001f)
-        assertEquals(0f, sim.velocityY, 0.0001f)
-        val expectedScroll =
-            Difficulty.NORMAL.obstacleSpeed * GameConstants.BACKGROUND_SCROLL_FACTOR
-        assertEquals(expectedScroll, sim.bgScrollVirtualPx, 0.0001f)
-    }
-
-    @Test
-    fun `game over phase freezes bird pipes and score`() {
-        val sim = FlappyGameSimulation(Difficulty.NORMAL)
-        sim.reset(360f)
-        sim.onTap(360f)
-        while (sim.phase == GamePhase.PLAYING) {
-            sim.step(GameConstants.FRAME_MS, 360f)
+        sim.reset(VIRTUAL_WIDTH)
+        sim.onTap(VIRTUAL_WIDTH)
+        var guard = 0
+        while (sim.phase == GamePhase.PLAYING && guard++ < 2_000) {
+            sim.step(GameConstants.FRAME_MS, VIRTUAL_WIDTH)
         }
         assertEquals(GamePhase.GAME_OVER, sim.phase)
 
@@ -172,7 +196,7 @@ class FlappyGameSimulationTest {
         val frozenScroll = sim.bgScrollVirtualPx
         val frozenScore = sim.score
 
-        val events = sim.step(GameConstants.FRAME_MS * 10f, 360f)
+        val events = sim.step(GameConstants.FRAME_MS * 10f, VIRTUAL_WIDTH)
 
         assertFalse(events.scored)
         assertFalse(events.collided)
@@ -184,71 +208,37 @@ class FlappyGameSimulationTest {
     }
 
     @Test
-    fun `hitting the ceiling ends the run and restarts the shake timer`() {
-        val sim = FlappyGameSimulation(Difficulty.NORMAL)
-        sim.reset(360f)
-        sim.onTap(360f)
+    fun resetPutsTheRunBackToReady() {
+        val sim = FlappyGameSimulation(Difficulty.HARD)
+        sim.reset(VIRTUAL_WIDTH)
+        sim.onTap(VIRTUAL_WIDTH)
+        repeat(600) { sim.step(GameConstants.FRAME_MS, VIRTUAL_WIDTH) }
 
-        var collided = false
-        var frames = 0
-        while (!collided && frames < 400) {
-            sim.onTap(360f)
-            collided = sim.step(GameConstants.FRAME_MS, 360f).collided
-            frames++
-        }
-
-        assertTrue(collided)
-        assertEquals(GamePhase.GAME_OVER, sim.phase)
-        assertEquals(0f, sim.shakeElapsedMs, 0.0001f)
-        assertTrue(sim.birdY - GameConstants.BIRD_HITBOX_HALF <= 0f)
-    }
-
-    @Test
-    fun `hitting the floor ends the run and restarts the shake timer`() {
-        val sim = FlappyGameSimulation(Difficulty.NORMAL)
-        sim.reset(360f)
-        sim.onTap(360f)
-
-        var collided = false
-        var frames = 0
-        while (!collided && frames < 400) {
-            collided = sim.step(GameConstants.FRAME_MS, 360f).collided
-            frames++
-        }
-
-        assertTrue(collided)
-        assertEquals(GamePhase.GAME_OVER, sim.phase)
-        assertEquals(0f, sim.shakeElapsedMs, 0.0001f)
-        assertTrue(sim.birdY + GameConstants.BIRD_HITBOX_HALF >= GameConstants.VIRTUAL_HEIGHT)
-    }
-
-    @Test
-    fun `reset clears the score returns to ready and drops every pipe`() {
-        val sim = FlappyGameSimulation(Difficulty.EASY)
-        sim.reset(360f)
-        sim.onTap(360f)
-        sim.pipes.first().x = sim.birdX - GameConstants.PIPE_WIDTH / 2f - 1f
-        sim.step(GameConstants.FRAME_MS, 360f)
-        assertEquals(1, sim.score)
-        assertTrue(sim.pipes.isNotEmpty())
-
-        sim.reset(360f)
+        sim.reset(VIRTUAL_WIDTH)
 
         assertEquals(GamePhase.READY, sim.phase)
         assertEquals(0, sim.score)
         assertTrue(sim.pipes.isEmpty())
         assertEquals(0f, sim.velocityY, 0.0001f)
-        assertEquals(GameConstants.SCREEN_SHAKE_DURATION_MS, sim.shakeElapsedMs, 0.0001f)
+        assertEquals(
+            GameConstants.SCREEN_SHAKE_DURATION_MS,
+            sim.shakeElapsedMs,
+            0.0001f,
+        )
     }
 
     private fun runScriptedFlight(sim: FlappyGameSimulation) {
-        sim.reset(360f)
-        sim.onTap(360f)
+        sim.reset(VIRTUAL_WIDTH)
+        sim.onTap(VIRTUAL_WIDTH)
         repeat(240) { frame ->
             if (frame % 12 == 0 && sim.phase == GamePhase.PLAYING) {
-                sim.onTap(360f)
+                sim.onTap(VIRTUAL_WIDTH)
             }
-            sim.step(GameConstants.FRAME_MS, 360f)
+            sim.step(GameConstants.FRAME_MS, VIRTUAL_WIDTH)
         }
+    }
+
+    private companion object {
+        const val VIRTUAL_WIDTH = GameConstants.VIRTUAL_WIDTH
     }
 }

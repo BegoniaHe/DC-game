@@ -1,380 +1,491 @@
 package com.aistudio.nightpatrol.ui.screens
 
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.nightpatrol.R
-import com.aistudio.nightpatrol.media.AudioValidationResult
-import com.aistudio.nightpatrol.media.CustomAssetSlot
 import com.aistudio.nightpatrol.model.AppSettingsState
-import com.aistudio.nightpatrol.ui.components.AdaptiveContentContainer
-import com.aistudio.nightpatrol.ui.components.AssetSpecCard
+import com.aistudio.nightpatrol.model.Difficulty
 import com.aistudio.nightpatrol.ui.components.AudioValidationPreviewDialog
-import com.aistudio.nightpatrol.ui.theme.BatGold
-import com.aistudio.nightpatrol.ui.theme.GothamBorder
-import com.aistudio.nightpatrol.ui.theme.GothamMidnight
-import com.aistudio.nightpatrol.ui.theme.GothamSurface
-import com.aistudio.nightpatrol.ui.theme.InkMuted
-import com.aistudio.nightpatrol.ui.theme.InkPrimary
-import com.aistudio.nightpatrol.ui.theme.InkSecondary
+import com.aistudio.nightpatrol.ui.components.DifficultyButtonGrid
+import com.aistudio.nightpatrol.ui.components.FlootMiniButton
+import com.aistudio.nightpatrol.ui.components.FlootSecondaryButton
+import com.aistudio.nightpatrol.ui.components.FlootSectionCard
+import com.aistudio.nightpatrol.ui.components.FlootSlider
+import com.aistudio.nightpatrol.ui.components.FlootSubPageScaffold
+import com.aistudio.nightpatrol.ui.components.FlootToggleChip
+import com.aistudio.nightpatrol.ui.theme.NightBorderStrong
+import com.aistudio.nightpatrol.ui.theme.NightControl
+import com.aistudio.nightpatrol.ui.theme.NightCreditRule
+import com.aistudio.nightpatrol.ui.theme.NightDivider
+import com.aistudio.nightpatrol.ui.theme.NightGold
+import com.aistudio.nightpatrol.ui.theme.NightInk
+import com.aistudio.nightpatrol.ui.theme.NightInkBody
+import com.aistudio.nightpatrol.ui.theme.NightInkMuted
+import com.aistudio.nightpatrol.ui.theme.NightInkSubtle
+import com.aistudio.nightpatrol.viewmodel.AudioUploadKind
+import com.aistudio.nightpatrol.viewmodel.PendingAudioUpload
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     appState: AppSettingsState,
-    pendingAudioUpload: AudioValidationResult?,
+    pendingAudioUpload: PendingAudioUpload?,
+    onSelectDifficulty: (Difficulty) -> Unit,
     onSetBgmEnabled: (Boolean) -> Unit,
     onSetBgmVolume: (Float) -> Unit,
     onSetSfxEnabled: (Boolean) -> Unit,
     onSetSfxVolume: (Float) -> Unit,
-    onPickCustomBgm: (Uri) -> Unit,
-    onConfirmCustomBgm: () -> Unit,
-    onDismissCustomBgm: () -> Unit,
+    onSetMasterVolume: (Float) -> Unit,
+    onPickAudio: (Uri, AudioUploadKind) -> Unit,
+    onConfirmAudioUpload: () -> Unit,
+    onDismissAudioUpload: () -> Unit,
     onRestoreDefaultBgm: () -> Unit,
+    onRestoreDefaultJumpSfx: () -> Unit,
+    onRestoreDefaultCrashSfx: () -> Unit,
     onPlayButtonSfx: () -> Unit,
-    onBack: () -> Unit,
+    onBackToHome: () -> Unit,
 ) {
-    BackHandler {
-        onPlayButtonSfx()
-        onBack()
-    }
-
+    var pendingAudioKind by remember { mutableStateOf<AudioUploadKind?>(null) }
     val audioLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocument(),
         ) { uri ->
-            if (uri != null) {
-                onPickCustomBgm(uri)
+            val kind = pendingAudioKind
+            if (uri != null && kind != null) {
+                onPickAudio(uri, kind)
             }
         }
 
+    fun launchAudioPicker(kind: AudioUploadKind) {
+        onPlayButtonSfx()
+        pendingAudioKind = kind
+        audioLauncher.launch(
+            arrayOf(
+                "audio/mpeg",
+                "audio/mp3",
+                "audio/wav",
+                "audio/x-wav",
+                "audio/ogg",
+                "application/ogg",
+                "audio/*",
+            ),
+        )
+    }
+
     if (pendingAudioUpload != null) {
+        val kind = pendingAudioUpload.kind
+        val result = pendingAudioUpload.result
+        val confirmTitle =
+            when (kind) {
+                AudioUploadKind.BGM -> {
+                    stringResource(R.string.asset_audio_confirm_title)
+                }
+
+                AudioUploadKind.JUMP_SFX -> {
+                    stringResource(R.string.settings_confirm_jump_sfx_title)
+                }
+
+                AudioUploadKind.CRASH_SFX -> {
+                    stringResource(
+                        R.string.settings_confirm_crash_sfx_title,
+                    )
+                }
+            }
         AudioValidationPreviewDialog(
-            result = pendingAudioUpload,
+            result = result,
+            confirmTitle = confirmTitle,
             onConfirm = {
                 onPlayButtonSfx()
-                onConfirmCustomBgm()
+                onConfirmAudioUpload()
             },
             onDismiss = {
                 onPlayButtonSfx()
-                onDismissCustomBgm()
+                onDismissAudioUpload()
             },
         )
     }
 
-    Scaffold(
-        containerColor = GothamMidnight,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        fontWeight = FontWeight.Bold,
-                        color = BatGold,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            onPlayButtonSfx()
-                            onBack()
-                        },
-                        modifier = Modifier.testTag("settings_back_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                            tint = InkPrimary,
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = GothamSurface),
-            )
-        },
-    ) { innerPadding ->
+    val backAction = {
+        onPlayButtonSfx()
+        onBackToHome()
+    }
+
+    FlootSubPageScaffold(
+        backLabel = stringResource(R.string.common_back_to_main_menu),
+        kicker = stringResource(R.string.settings_kicker),
+        title = stringResource(R.string.settings_title),
+        subtitle = stringResource(R.string.settings_subtitle),
+        onBack = backAction,
+        backTestTag = "settings_back_button",
+        onLogoClick = backAction,
+        contentPadding = PaddingValues(top = 18.dp, bottom = 36.dp),
+    ) {
+        // 署名
         Column(
             modifier =
                 Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                    .fillMaxWidth()
+                    .drawBehind {
+                        drawLine(
+                            color = NightCreditRule,
+                            start = Offset(0f, 0f),
+                            end = Offset(0f, size.height),
+                            strokeWidth = 2.dp.toPx(),
+                        )
+                    }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            AdaptiveContentContainer(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                // Mandatory Author Attribution at top of Settings BEFORE settings controls
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_attribution_art),
-                        color = InkMuted,
-                        fontSize = 11.sp,
-                        modifier = Modifier.testTag("attribution_art"),
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_attribution_dev),
-                        color = InkMuted,
-                        fontSize = 11.sp,
-                        modifier = Modifier.testTag("attribution_dev"),
-                    )
-                }
+            Text(
+                text = stringResource(R.string.settings_attribution_art_short),
+                color = NightInkMuted,
+                fontSize = 11.sp,
+                modifier = Modifier.testTag("attribution_art"),
+            )
+            Text(
+                text = stringResource(R.string.settings_attribution_dev_detail),
+                color = NightInkMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                modifier = Modifier.testTag("attribution_dev"),
+            )
+        }
 
-                // Independent BGM Control Panel
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = GothamSurface),
-                    border = BorderStroke(1.dp, GothamBorder),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_bgm_section_title),
-                            color = BatGold,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                        )
-                        Text(
-                            text =
-                                if (appState.customBgmFileName != null) {
-                                    stringResource(
-                                        R.string.settings_bgm_current_custom,
-                                        appState.customBgmFileName,
-                                    )
-                                } else {
-                                    stringResource(R.string.settings_bgm_current_default)
-                                },
-                            color = InkSecondary,
-                            fontSize = 13.sp,
-                        )
+        Spacer(modifier = Modifier.height(16.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_bgm_switch_label),
-                                color = InkPrimary,
-                                fontSize = 15.sp,
-                            )
-                            Switch(
-                                checked = appState.bgmEnabled,
-                                onCheckedChange = {
-                                    onPlayButtonSfx()
-                                    onSetBgmEnabled(it)
-                                },
-                                colors =
-                                    SwitchDefaults.colors(
-                                        checkedThumbColor = GothamMidnight,
-                                        checkedTrackColor = BatGold,
-                                    ),
-                                modifier = Modifier.testTag("bgm_switch"),
-                            )
-                        }
+        // 难度
+        FlootSectionCard {
+            SettingGroupLabel(stringResource(R.string.settings_difficulty_section_title))
+            DifficultyButtonGrid(
+                selectedDifficulty = appState.selectedDifficulty,
+                onSelect = { level ->
+                    onPlayButtonSfx()
+                    onSelectDifficulty(level)
+                },
+                testTagPrefix = "settings_diff",
+            )
+        }
 
-                        Column {
-                            Text(
-                                text =
-                                    stringResource(
-                                        R.string.settings_bgm_volume_label,
-                                        (appState.bgmVolume * 100).roundToInt(),
-                                    ),
-                                color = InkPrimary,
-                                fontSize = 14.sp,
-                            )
-                            Slider(
-                                value = appState.bgmVolume,
-                                onValueChange = onSetBgmVolume,
-                                valueRange = 0f..1f,
-                                colors =
-                                    SliderDefaults.colors(
-                                        thumbColor = BatGold,
-                                        activeTrackColor = BatGold,
-                                    ),
-                                modifier = Modifier.testTag("bgm_volume_slider"),
-                            )
-                        }
+        Spacer(modifier = Modifier.height(12.dp))
 
-                        OutlinedButton(
-                            onClick = {
-                                onPlayButtonSfx()
-                                onRestoreDefaultBgm()
-                            },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .testTag("restore_default_bgm_button"),
-                            border = BorderStroke(1.dp, BatGold),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_restore_default_bgm_button),
-                                color = BatGold,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
+        // 声音
+        FlootSectionCard {
+            SettingGroupLabel(stringResource(R.string.settings_audio_section_title))
 
-                        AssetSpecCard(
-                            slot = CustomAssetSlot.BGM_AUDIO,
-                            onPickFile = {
-                                onPlayButtonSfx()
-                                audioLauncher.launch(
-                                    arrayOf(
-                                        "audio/mpeg",
-                                        "audio/mp3",
-                                        "audio/wav",
-                                        "audio/x-wav",
-                                        "audio/ogg",
-                                        "application/ogg",
-                                        "audio/*",
-                                    ),
-                                )
-                            },
-                            buttonText = stringResource(R.string.settings_upload_custom_bgm_button),
-                            buttonTestTag = "upload_custom_bgm_button",
-                        )
-                    }
-                }
+            SettingToggleRow(
+                icon = Icons.Filled.MusicNote,
+                label = stringResource(R.string.settings_bgm_toggle_label),
+                isOn = appState.bgmEnabled,
+                onToggle = {
+                    onPlayButtonSfx()
+                    onSetBgmEnabled(!appState.bgmEnabled)
+                },
+                testTag = "bgm_switch",
+            )
 
-                // Independent SFX Control Panel
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = GothamSurface),
-                    border = BorderStroke(1.dp, GothamBorder),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_sfx_section_title),
-                            color = BatGold,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_sfx_description),
-                            color = InkSecondary,
-                            fontSize = 12.sp,
-                        )
+            VolumeSliderBlock(
+                label = stringResource(R.string.settings_bgm_volume_title),
+                value = appState.bgmVolume,
+                onValueChange = onSetBgmVolume,
+                testTag = "bgm_volume_slider",
+            )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_sfx_switch_label),
-                                color = InkPrimary,
-                                fontSize = 15.sp,
-                            )
-                            Switch(
-                                checked = appState.sfxEnabled,
-                                onCheckedChange = { enabled ->
-                                    onSetSfxEnabled(enabled)
-                                    if (enabled) onPlayButtonSfx()
-                                },
-                                colors =
-                                    SwitchDefaults.colors(
-                                        checkedThumbColor = GothamMidnight,
-                                        checkedTrackColor = BatGold,
-                                    ),
-                                modifier = Modifier.testTag("sfx_switch"),
-                            )
-                        }
+            SettingDivider()
 
-                        Column {
-                            Text(
-                                text =
-                                    stringResource(
-                                        R.string.settings_sfx_volume_label,
-                                        (appState.sfxVolume * 100).roundToInt(),
-                                    ),
-                                color = InkPrimary,
-                                fontSize = 14.sp,
-                            )
-                            Slider(
-                                value = appState.sfxVolume,
-                                onValueChange = onSetSfxVolume,
-                                valueRange = 0f..1f,
-                                colors =
-                                    SliderDefaults.colors(
-                                        thumbColor = BatGold,
-                                        activeTrackColor = BatGold,
-                                    ),
-                                modifier = Modifier.testTag("sfx_volume_slider"),
-                            )
-                        }
+            CustomAudioBlock(
+                icon = Icons.Filled.MusicNote,
+                title = stringResource(R.string.asset_slot_bgm_title),
+                statusText =
+                    appState.customBgmFileName?.let {
+                        stringResource(R.string.settings_audio_status_current, it)
+                    } ?: stringResource(R.string.settings_bgm_status_default),
+                specHint = stringResource(R.string.settings_bgm_spec_hint),
+                hasCustom = appState.customBgmFileName != null,
+                restoreLabel = stringResource(R.string.settings_restore_default_bgm_short),
+                onUpload = { launchAudioPicker(AudioUploadKind.BGM) },
+                onRestore = {
+                    onPlayButtonSfx()
+                    onRestoreDefaultBgm()
+                },
+                uploadTestTag = "upload_custom_bgm_button",
+                restoreTestTag = "restore_default_bgm_button",
+            )
 
-                        OutlinedButton(
-                            onClick = onPlayButtonSfx,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .testTag("test_sfx_button"),
-                            border = BorderStroke(1.dp, GothamBorder),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_test_sfx_button),
-                                color = InkPrimary,
-                            )
-                        }
-                    }
-                }
+            SettingDivider()
 
-                Spacer(modifier = Modifier.height(12.dp))
+            CustomAudioBlock(
+                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                title = stringResource(R.string.settings_jump_sfx_title),
+                statusText =
+                    appState.customJumpSfxName?.let {
+                        stringResource(R.string.settings_audio_status_current, it)
+                    } ?: stringResource(R.string.settings_jump_sfx_status_default),
+                specHint = stringResource(R.string.settings_sfx_spec_hint),
+                hasCustom = appState.customJumpSfxName != null,
+                restoreLabel = stringResource(R.string.settings_restore_default_jump_sfx),
+                onUpload = { launchAudioPicker(AudioUploadKind.JUMP_SFX) },
+                onRestore = {
+                    onPlayButtonSfx()
+                    onRestoreDefaultJumpSfx()
+                },
+                uploadTestTag = "upload_custom_jump_sfx_button",
+                restoreTestTag = "restore_default_jump_sfx_button",
+            )
+
+            SettingDivider()
+
+            CustomAudioBlock(
+                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                title = stringResource(R.string.settings_crash_sfx_title),
+                statusText =
+                    appState.customCrashSfxName?.let {
+                        stringResource(R.string.settings_audio_status_current, it)
+                    } ?: stringResource(R.string.settings_crash_sfx_status_default),
+                specHint = stringResource(R.string.settings_sfx_spec_hint),
+                hasCustom = appState.customCrashSfxName != null,
+                restoreLabel = stringResource(R.string.settings_restore_default_crash_sfx),
+                onUpload = { launchAudioPicker(AudioUploadKind.CRASH_SFX) },
+                onRestore = {
+                    onPlayButtonSfx()
+                    onRestoreDefaultCrashSfx()
+                },
+                uploadTestTag = "upload_custom_crash_sfx_button",
+                restoreTestTag = "restore_default_crash_sfx_button",
+            )
+
+            SettingDivider()
+
+            SettingToggleRow(
+                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                label = stringResource(R.string.settings_other_sfx_switch_label),
+                isOn = appState.sfxEnabled,
+                onToggle = {
+                    val next = !appState.sfxEnabled
+                    onSetSfxEnabled(next)
+                    if (next) onPlayButtonSfx()
+                },
+                testTag = "sfx_switch",
+            )
+
+            VolumeSliderBlock(
+                label = stringResource(R.string.settings_sfx_volume_title),
+                value = appState.sfxVolume,
+                onValueChange = onSetSfxVolume,
+                testTag = "sfx_volume_slider",
+            )
+
+            VolumeSliderBlock(
+                label = stringResource(R.string.settings_master_volume_title),
+                value = appState.masterVolume,
+                onValueChange = onSetMasterVolume,
+                testTag = "master_volume_slider",
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingGroupLabel(text: String) {
+    Text(
+        text = text,
+        color = NightInkBody,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 1.sp,
+    )
+}
+
+@Composable
+private fun SettingDivider() {
+    HorizontalDivider(color = NightDivider, thickness = 1.dp)
+}
+
+@Composable
+private fun SettingRowTitle(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = NightGold,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = label,
+            color = NightInk,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.ExtraBold,
+        )
+    }
+}
+
+@Composable
+private fun SettingToggleRow(
+    icon: ImageVector,
+    label: String,
+    isOn: Boolean,
+    onToggle: () -> Unit,
+    testTag: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingRowTitle(
+            icon = icon,
+            label = label,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .padding(end = 10.dp),
+        )
+        FlootToggleChip(
+            isOn = isOn,
+            onToggle = onToggle,
+            testTag = testTag,
+        )
+    }
+}
+
+@Composable
+private fun VolumeSliderBlock(
+    label: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    testTag: String,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                color = NightInkSubtle,
+                fontSize = 13.sp,
+            )
+            Text(
+                text = "${(value * 100).roundToInt()}%",
+                color = NightGold,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        FlootSlider(
+            value = value,
+            onValueChange = onValueChange,
+            testTag = testTag,
+        )
+    }
+}
+
+@Composable
+private fun CustomAudioBlock(
+    icon: ImageVector,
+    title: String,
+    statusText: String,
+    specHint: String,
+    hasCustom: Boolean,
+    restoreLabel: String,
+    onUpload: () -> Unit,
+    onRestore: () -> Unit,
+    uploadTestTag: String,
+    restoreTestTag: String,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingRowTitle(
+                icon = icon,
+                label = title,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp),
+            )
+
+            FlootMiniButton(
+                text = stringResource(R.string.settings_upload_button),
+                icon = Icons.Filled.Upload,
+                onClick = onUpload,
+                modifier = Modifier.testTag(uploadTestTag),
+            )
+        }
+
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(NightControl)
+                    .border(1.dp, NightBorderStrong)
+                    .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = statusText,
+                color = NightInkBody,
+                fontSize = 12.sp,
+            )
+            Text(
+                text = specHint,
+                color = NightInkSubtle,
+                fontSize = 11.sp,
+            )
+            if (hasCustom) {
+                Spacer(modifier = Modifier.height(2.dp))
+                FlootSecondaryButton(
+                    text = restoreLabel,
+                    height = 38.dp,
+                    fontSize = 12.sp,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    onClick = onRestore,
+                    modifier = Modifier.testTag(restoreTestTag),
+                )
             }
         }
     }

@@ -9,97 +9,38 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.get
 import com.aistudio.nightpatrol.R
-import java.io.ByteArrayOutputStream
+import java.util.Locale
 import kotlin.math.abs
 
 enum class CustomAssetSlot(
     @StringRes val titleRes: Int,
-    @StringRes val formatRuleRes: Int,
-    @StringRes val sizeRuleRes: Int,
-    @StringRes val ratioRuleRes: Int,
-    @StringRes val noteResIds: List<Int>,
+    /** Exact pixel size a PNG must have, or `null` when the slot accepts a size range. */
+    val expectedPngSize: IntSize? = null,
 ) {
     CHARACTER_PNG(
         titleRes = R.string.asset_slot_character_png_title,
-        formatRuleRes = R.string.asset_slot_format_png_only_full,
-        sizeRuleRes = R.string.asset_slot_size_256x256,
-        ratioRuleRes = R.string.asset_slot_ratio_square,
-        noteResIds =
-            listOf(
-                R.string.asset_slot_character_png_note_1,
-                R.string.asset_slot_character_png_note_2,
-                R.string.asset_slot_character_png_note_3,
-                R.string.asset_slot_character_png_note_4,
-                R.string.asset_slot_character_png_note_5,
-            ),
+        expectedPngSize = IntSize(256, 256),
     ),
     CHARACTER_GIF(
         titleRes = R.string.asset_slot_character_gif_title,
-        formatRuleRes = R.string.asset_slot_format_gif_only,
-        sizeRuleRes = R.string.asset_slot_size_256x256_gif,
-        ratioRuleRes = R.string.asset_slot_ratio_square,
-        noteResIds =
-            listOf(
-                R.string.asset_slot_character_gif_note_1,
-                R.string.asset_slot_character_gif_note_2,
-                R.string.asset_slot_character_gif_note_3,
-                R.string.asset_slot_character_gif_note_4,
-                R.string.asset_slot_character_gif_note_5,
-            ),
     ),
     PIPE_CAP(
         titleRes = R.string.asset_slot_pipe_cap_title,
-        formatRuleRes = R.string.asset_slot_format_png_only,
-        sizeRuleRes = R.string.asset_slot_size_128x256,
-        ratioRuleRes = R.string.asset_slot_ratio_tall,
-        noteResIds =
-            listOf(
-                R.string.asset_slot_pipe_cap_note_1,
-                R.string.asset_slot_pipe_cap_note_2,
-                R.string.asset_slot_pipe_cap_note_3,
-                R.string.asset_slot_pipe_cap_note_4,
-            ),
+        expectedPngSize = IntSize(128, 256),
     ),
     PIPE_BODY(
         titleRes = R.string.asset_slot_pipe_body_title,
-        formatRuleRes = R.string.asset_slot_format_png_only,
-        sizeRuleRes = R.string.asset_slot_size_128x128,
-        ratioRuleRes = R.string.asset_slot_ratio_square,
-        noteResIds =
-            listOf(
-                R.string.asset_slot_pipe_body_note_1,
-                R.string.asset_slot_pipe_body_note_2,
-                R.string.asset_slot_pipe_body_note_3,
-                R.string.asset_slot_pipe_body_note_4,
-            ),
+        expectedPngSize = IntSize(128, 128),
     ),
     BACKGROUND_PNG(
         titleRes = R.string.asset_slot_background_title,
-        formatRuleRes = R.string.asset_slot_format_png_only_full,
-        sizeRuleRes = R.string.asset_slot_size_background,
-        ratioRuleRes = R.string.asset_slot_ratio_background,
-        noteResIds =
-            listOf(
-                R.string.asset_slot_background_note_1,
-                R.string.asset_slot_background_note_2,
-                R.string.asset_slot_background_note_3,
-                R.string.asset_slot_background_note_4,
-            ),
     ),
     BGM_AUDIO(
         titleRes = R.string.asset_slot_bgm_title,
-        formatRuleRes = R.string.asset_slot_format_audio,
-        sizeRuleRes = R.string.asset_slot_size_bgm,
-        ratioRuleRes = R.string.asset_slot_ratio_playable,
-        noteResIds =
-            listOf(
-                R.string.asset_slot_bgm_note_1,
-                R.string.asset_slot_bgm_note_2,
-            ),
     ),
 }
 
@@ -109,32 +50,67 @@ sealed class ImageValidationResult {
         val bitmap: ImageBitmap,
         val width: Int,
         val height: Int,
-        val ratioText: String?,
-        /** Percentage of sampled rows whose left and right edge differ, or `null` when seamless. */
-        val seamlessWarningPercent: Int? = null,
-    ) : ImageValidationResult()
+        val ratioText: String,
+        val warningMessage: String? = null,
+    ) : ImageValidationResult() {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is ValidPng) return false
+            return bytes.contentEquals(other.bytes) &&
+                bitmap === other.bitmap &&
+                width == other.width &&
+                height == other.height &&
+                ratioText == other.ratioText &&
+                warningMessage == other.warningMessage
+        }
+
+        override fun hashCode(): Int {
+            var result = bytes.contentHashCode()
+            result = HASH_MULTIPLIER * result + System.identityHashCode(bitmap)
+            result = HASH_MULTIPLIER * result + width
+            result = HASH_MULTIPLIER * result + height
+            result = HASH_MULTIPLIER * result + ratioText.hashCode()
+            result = HASH_MULTIPLIER * result + (warningMessage?.hashCode() ?: 0)
+            return result
+        }
+    }
 
     data class ValidGif(
         val bytes: ByteArray,
         val decoded: DecodedGif,
         val width: Int,
         val height: Int,
-        val ratioText: String?,
-        val seamlessWarningPercent: Int? = null,
-    ) : ImageValidationResult()
+        val ratioText: String,
+        val warningMessage: String? = null,
+    ) : ImageValidationResult() {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is ValidGif) return false
+            return bytes.contentEquals(other.bytes) &&
+                decoded === other.decoded &&
+                width == other.width &&
+                height == other.height &&
+                ratioText == other.ratioText &&
+                warningMessage == other.warningMessage
+        }
 
-    /**
-     * A rejected image, described only by [reason] and the metrics the message needs. The UI
-     * layer turns this into localised copy.
-     */
+        override fun hashCode(): Int {
+            var result = bytes.contentHashCode()
+            result = HASH_MULTIPLIER * result + System.identityHashCode(decoded)
+            result = HASH_MULTIPLIER * result + width
+            result = HASH_MULTIPLIER * result + height
+            result = HASH_MULTIPLIER * result + ratioText.hashCode()
+            result = HASH_MULTIPLIER * result + (warningMessage?.hashCode() ?: 0)
+            return result
+        }
+    }
+
     data class Invalid(
-        val reason: AssetRejectionReason,
         val actualWidth: Int? = null,
         val actualHeight: Int? = null,
         val actualRatio: String? = null,
-        val expectedWidth: Int? = null,
-        val expectedHeight: Int? = null,
-        val frameCount: Int? = null,
+        val errorMessage: String,
+        val suggestion: String,
     ) : ImageValidationResult()
 }
 
@@ -144,29 +120,35 @@ sealed class AudioValidationResult {
         val fileName: String,
         val extension: String,
         val durationMs: Long,
-    ) : AudioValidationResult()
+    ) : AudioValidationResult() {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Valid) return false
+            return bytes.contentEquals(other.bytes) &&
+                fileName == other.fileName &&
+                extension == other.extension &&
+                durationMs == other.durationMs
+        }
 
-    /**
-     * A rejected audio file, described only by [reason] plus the file name and duration that the
-     * message needs. The UI layer turns this into localised copy.
-     */
+        override fun hashCode(): Int {
+            var result = bytes.contentHashCode()
+            result = HASH_MULTIPLIER * result + fileName.hashCode()
+            result = HASH_MULTIPLIER * result + extension.hashCode()
+            result = HASH_MULTIPLIER * result + durationMs.hashCode()
+            return result
+        }
+    }
+
     data class Invalid(
-        val reason: AssetRejectionReason,
-        val fileName: String? = null,
-        val durationSeconds: Long? = null,
+        val errorMessage: String,
+        val suggestion: String,
     ) : AudioValidationResult()
 }
 
-/**
- * Validates user-supplied assets before they replace the current ones.
- *
- * The validator is deliberately text-free: it reports a structured rejection reason and the
- * metrics behind it, and the UI layer turns that into a localised message.
- */
-class AssetValidator(
-    private val context: Context,
-) {
-    private val pngSignature =
+private const val HASH_MULTIPLIER = 31
+
+object AssetValidator {
+    private val PNG_SIGNATURE =
         byteArrayOf(
             0x89.toByte(),
             0x50,
@@ -178,70 +160,57 @@ class AssetValidator(
             0x0A,
         )
 
-    private companion object {
-        /** Hard cap on how many bytes we are willing to pull out of a content:// URI. */
-        const val MAX_IMAGE_BYTES = 20 * 1024 * 1024
-        const val MAX_AUDIO_BYTES = 20 * 1024 * 1024
-    }
-
     fun validateImage(
+        context: Context,
         uri: Uri,
         slot: CustomAssetSlot,
     ): ImageValidationResult {
         val bytes =
-            readBytesFromUri(uri, MAX_IMAGE_BYTES)
+            readBytesFromUri(context, uri)
                 ?: return ImageValidationResult.Invalid(
-                    reason = AssetRejectionReason.IMAGE_UNREADABLE,
+                    errorMessage =
+                        context.getString(
+                            R.string.asset_error_image_unreadable_short_message,
+                        ),
+                    suggestion =
+                        context.getString(
+                            R.string.asset_error_image_unreadable_suggestion,
+                        ),
                 )
 
         if (bytes.isEmpty()) {
             return ImageValidationResult.Invalid(
-                reason = AssetRejectionReason.IMAGE_EMPTY,
+                errorMessage = context.getString(R.string.asset_error_empty_file_message),
+                suggestion = context.getString(R.string.asset_error_empty_file_suggestion),
             )
         }
 
         return when (slot) {
             CustomAssetSlot.CHARACTER_GIF -> {
-                validateGifBytes(bytes)
-            }
-
-            CustomAssetSlot.CHARACTER_PNG -> {
-                validatePngBytes(
-                    bytes,
-                    expectedW = 256,
-                    expectedH = 256,
-                    exactMatch = true,
-                    checkSeamless = false,
-                )
-            }
-
-            CustomAssetSlot.PIPE_CAP -> {
-                validatePngBytes(
-                    bytes,
-                    expectedW = 128,
-                    expectedH = 256,
-                    exactMatch = true,
-                    checkSeamless = false,
-                )
-            }
-
-            CustomAssetSlot.PIPE_BODY -> {
-                validatePngBytes(
-                    bytes,
-                    expectedW = 128,
-                    expectedH = 128,
-                    exactMatch = true,
-                    checkSeamless = false,
-                )
+                validateGifBytes(context, bytes)
             }
 
             CustomAssetSlot.BACKGROUND_PNG -> {
-                validateBackgroundPngBytes(bytes)
+                validateBackgroundPngBytes(context, bytes)
+            }
+
+            CustomAssetSlot.CHARACTER_PNG,
+            CustomAssetSlot.PIPE_CAP,
+            CustomAssetSlot.PIPE_BODY,
+            -> {
+                validateFixedSizePng(context, bytes, slot)
             }
 
             CustomAssetSlot.BGM_AUDIO -> {
                 ImageValidationResult.Invalid(
-                    reason = AssetRejectionReason.AUDIO_SLOT_WRONG_TYPE,
+                    errorMessage =
+                        context.getString(
+                            R.string.asset_error_audio_slot_wrong_type_message,
+                        ),
+                    suggestion =
+                        context.getString(
+                            R.string.asset_error_audio_slot_wrong_type_suggestion,
+                        ),
                 )
             }
         }
@@ -249,8 +218,8 @@ class AssetValidator(
 
     private fun isPng(bytes: ByteArray): Boolean {
         if (bytes.size < 8) return false
-        for (i in pngSignature.indices) {
-            if (bytes[i] != pngSignature[i]) return false
+        for (i in PNG_SIGNATURE.indices) {
+            if (bytes[i] != PNG_SIGNATURE[i]) return false
         }
         return true
     }
@@ -261,77 +230,130 @@ class AssetValidator(
         return h == "GIF87a" || h == "GIF89a"
     }
 
+    private fun validateFixedSizePng(
+        context: Context,
+        bytes: ByteArray,
+        slot: CustomAssetSlot,
+    ): ImageValidationResult {
+        val expectedSize =
+            checkNotNull(slot.expectedPngSize) {
+                "Slot ${slot.name} does not declare a fixed PNG size"
+            }
+        return validatePngBytes(context, bytes, expectedSize.width, expectedSize.height)
+    }
+
     private fun validatePngBytes(
+        context: Context,
         bytes: ByteArray,
         expectedW: Int,
         expectedH: Int,
-        exactMatch: Boolean,
-        checkSeamless: Boolean,
     ): ImageValidationResult {
         if (!isPng(bytes)) {
             return ImageValidationResult.Invalid(
-                reason = AssetRejectionReason.IMAGE_NOT_PNG,
+                errorMessage = context.getString(R.string.asset_error_not_png_message),
+                suggestion = context.getString(R.string.asset_error_not_png_suggestion),
             )
         }
         val bmp =
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 ?: return ImageValidationResult.Invalid(
-                    reason = AssetRejectionReason.IMAGE_PNG_DECODE_FAILED,
+                    errorMessage =
+                        context.getString(
+                            R.string.asset_error_png_decode_failed_message,
+                        ),
+                    suggestion =
+                        context.getString(
+                            R.string.asset_error_png_decode_failed_suggestion,
+                        ),
                 )
         val w = bmp.width
         val h = bmp.height
-        val ratioText = formatRatio(w, h)
+        val ratioText = formatRatio(w, h).ifEmpty { context.getString(R.string.common_unknown) }
 
-        if (exactMatch && (w != expectedW || h != expectedH)) {
+        if (w != expectedW || h != expectedH) {
             bmp.recycle()
             return ImageValidationResult.Invalid(
-                reason = AssetRejectionReason.IMAGE_PNG_WRONG_SIZE,
                 actualWidth = w,
                 actualHeight = h,
                 actualRatio = ratioText,
-                expectedWidth = expectedW,
-                expectedHeight = expectedH,
+                errorMessage =
+                    context.getString(
+                        R.string.asset_error_png_wrong_size_message,
+                        w,
+                        h,
+                        ratioText,
+                        expectedW,
+                        expectedH,
+                    ),
+                suggestion =
+                    context.getString(
+                        R.string.asset_error_png_wrong_size_suggestion,
+                        expectedW,
+                        expectedH,
+                    ),
             )
         }
 
-        val warning = if (checkSeamless) checkHorizontalSeamlessPercent(bmp) else null
         return ImageValidationResult.ValidPng(
             bytes = bytes,
             bitmap = bmp.asImageBitmap(),
             width = w,
             height = h,
             ratioText = ratioText,
-            seamlessWarningPercent = warning,
         )
     }
 
-    private fun validateBackgroundPngBytes(bytes: ByteArray): ImageValidationResult {
+    private fun validateBackgroundPngBytes(
+        context: Context,
+        bytes: ByteArray,
+    ): ImageValidationResult {
         if (!isPng(bytes)) {
             return ImageValidationResult.Invalid(
-                reason = AssetRejectionReason.BACKGROUND_NOT_PNG,
+                errorMessage = context.getString(R.string.asset_error_background_not_png_message),
+                suggestion = context.getString(R.string.asset_error_background_not_png_suggestion),
             )
         }
         if (bytes.size > 10 * 1024 * 1024) {
             return ImageValidationResult.Invalid(
-                reason = AssetRejectionReason.BACKGROUND_TOO_LARGE,
+                errorMessage = context.getString(R.string.asset_error_background_too_large_message),
+                suggestion =
+                    context.getString(
+                        R.string.asset_error_background_too_large_suggestion,
+                    ),
             )
         }
         val bmp =
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 ?: return ImageValidationResult.Invalid(
-                    reason = AssetRejectionReason.BACKGROUND_PNG_DECODE_FAILED,
+                    errorMessage =
+                        context.getString(
+                            R.string.asset_error_background_decode_failed_message,
+                        ),
+                    suggestion =
+                        context.getString(
+                            R.string.asset_error_background_decode_failed_suggestion,
+                        ),
                 )
         val w = bmp.width
         val h = bmp.height
-        val ratioText = formatRatio(w, h)
+        val ratioText = formatRatio(w, h).ifEmpty { context.getString(R.string.common_unknown) }
 
         if (w < 1080 || h < 960) {
             bmp.recycle()
             return ImageValidationResult.Invalid(
-                reason = AssetRejectionReason.BACKGROUND_TOO_SMALL,
                 actualWidth = w,
                 actualHeight = h,
                 actualRatio = ratioText,
+                errorMessage =
+                    context.getString(
+                        R.string.asset_error_background_too_small_message,
+                        w,
+                        h,
+                    ),
+                suggestion =
+                    context.getString(
+                        R.string.asset_error_background_too_small_suggestion,
+                    ),
             )
         }
 
@@ -340,63 +362,94 @@ class AssetValidator(
         if (abs(actualAspect - expectedAspect) > 0.03f) {
             bmp.recycle()
             return ImageValidationResult.Invalid(
-                reason = AssetRejectionReason.BACKGROUND_WRONG_ASPECT_RATIO,
                 actualWidth = w,
                 actualHeight = h,
                 actualRatio = ratioText,
+                errorMessage =
+                    context.getString(
+                        R.string.asset_error_background_aspect_ratio_message,
+                        w,
+                        h,
+                        ratioText,
+                    ),
+                suggestion =
+                    context.getString(
+                        R.string.asset_error_background_aspect_ratio_suggestion,
+                    ),
             )
         }
 
-        val warning = checkHorizontalSeamlessPercent(bmp)
+        val warning = checkHorizontalSeamlessWarning(context, bmp)
         return ImageValidationResult.ValidPng(
             bytes = bytes,
             bitmap = bmp.asImageBitmap(),
             width = w,
             height = h,
             ratioText = ratioText,
-            seamlessWarningPercent = warning,
+            warningMessage = warning,
         )
     }
 
-    private fun validateGifBytes(bytes: ByteArray): ImageValidationResult {
+    private fun validateGifBytes(
+        context: Context,
+        bytes: ByteArray,
+    ): ImageValidationResult {
         if (!isGif(bytes)) {
             return ImageValidationResult.Invalid(
-                reason = AssetRejectionReason.GIF_NOT_GIF,
+                errorMessage = context.getString(R.string.asset_error_not_gif_message),
+                suggestion = context.getString(R.string.asset_error_not_gif_suggestion),
             )
         }
         if (bytes.size > 5 * 1024 * 1024) {
             return ImageValidationResult.Invalid(
-                reason = AssetRejectionReason.GIF_TOO_LARGE,
+                errorMessage = context.getString(R.string.asset_error_gif_too_large_message),
+                suggestion = context.getString(R.string.asset_error_gif_too_large_suggestion),
             )
         }
         val decoded =
             GifDecoder.decode(bytes)
                 ?: return ImageValidationResult.Invalid(
-                    reason = AssetRejectionReason.GIF_DECODE_FAILED,
+                    errorMessage =
+                        context.getString(
+                            R.string.asset_error_gif_decode_failed_message,
+                        ),
+                    suggestion =
+                        context.getString(
+                            R.string.asset_error_gif_decode_failed_suggestion,
+                        ),
                 )
 
         val w = decoded.width
         val h = decoded.height
-        val ratioText = formatRatio(w, h)
+        val ratioText = formatRatio(w, h).ifEmpty { context.getString(R.string.common_unknown) }
 
         if (w != 256 || h != 256) {
             return ImageValidationResult.Invalid(
-                reason = AssetRejectionReason.GIF_WRONG_SIZE,
                 actualWidth = w,
                 actualHeight = h,
                 actualRatio = ratioText,
+                errorMessage =
+                    context.getString(
+                        R.string.asset_error_gif_wrong_size_message,
+                        w,
+                        h,
+                        ratioText,
+                    ),
+                suggestion = context.getString(R.string.asset_error_gif_wrong_size_suggestion),
             )
         }
 
         if (decoded.frames.size < 2) {
-            val frameCount = decoded.frames.size
-            decoded.recycleFrames()
             return ImageValidationResult.Invalid(
-                reason = AssetRejectionReason.GIF_NOT_ANIMATED,
                 actualWidth = w,
                 actualHeight = h,
                 actualRatio = ratioText,
-                frameCount = frameCount,
+                errorMessage =
+                    context.getString(
+                        R.string.asset_error_gif_not_animated_message,
+                        decoded.frames.size,
+                    ),
+                suggestion = context.getString(R.string.asset_error_gif_not_animated_suggestion),
             )
         }
 
@@ -409,11 +462,10 @@ class AssetValidator(
         )
     }
 
-    /**
-     * Percentage of the sampled rows whose left and right edge colours differ noticeably, or
-     * `null` when the background tiles seamlessly enough to go without a warning.
-     */
-    private fun checkHorizontalSeamlessPercent(bmp: Bitmap): Int? {
+    private fun checkHorizontalSeamlessWarning(
+        context: Context,
+        bmp: Bitmap,
+    ): String? {
         val w = bmp.width
         val h = bmp.height
         if (w < 2 || h < 2) return null
@@ -432,29 +484,48 @@ class AssetValidator(
             }
         }
         return if (sampled > 0 && diffRows.toFloat() / sampled > 0.08f) {
-            diffRows * 100 / sampled
+            context.getString(
+                R.string.asset_background_seamless_warning,
+                diffRows * 100 / sampled,
+            )
         } else {
             null
         }
     }
 
-    fun validateAudio(uri: Uri): AudioValidationResult {
+    fun validateAudio(
+        context: Context,
+        uri: Uri,
+        isSfx: Boolean = false,
+    ): AudioValidationResult {
         val bytes =
-            readBytesFromUri(uri, MAX_AUDIO_BYTES)
+            readBytesFromUri(context, uri)
                 ?: return AudioValidationResult.Invalid(
-                    reason = AssetRejectionReason.AUDIO_UNREADABLE,
+                    errorMessage =
+                        context.getString(
+                            R.string.asset_error_audio_unreadable_short_message,
+                        ),
+                    suggestion =
+                        context.getString(
+                            R.string.asset_error_audio_unreadable_suggestion,
+                        ),
                 )
-        val displayName = queryFileName(uri) ?: "custom_bgm"
+        val displayName = queryFileName(context, uri) ?: if (isSfx) "custom_sfx" else "custom_bgm"
         val ext =
             detectAudioFormat(bytes, displayName, context.contentResolver.getType(uri))
                 ?: return AudioValidationResult.Invalid(
-                    reason = AssetRejectionReason.AUDIO_UNSUPPORTED_FORMAT,
-                    fileName = displayName,
+                    errorMessage =
+                        context.getString(
+                            R.string.asset_error_audio_unsupported_format_message,
+                            displayName,
+                        ),
+                    suggestion =
+                        context.getString(
+                            R.string.asset_error_audio_unsupported_format_suggestion,
+                        ),
                 )
 
-        // Write to a temporary cache file to verify duration and decodability with
-        // MediaMetadataRetriever.
-        val tempFile = java.io.File.createTempFile("bgm_check_", ".$ext", context.cacheDir)
+        val tempFile = java.io.File.createTempFile("audio_check_", ".$ext", context.cacheDir)
         return try {
             tempFile.writeBytes(bytes)
             val retriever = MediaMetadataRetriever()
@@ -471,13 +542,34 @@ class AssetValidator(
                 val durationMs = durationStr?.toLongOrNull() ?: 0L
                 if (hasAudio == null && durationMs <= 0L) {
                     return AudioValidationResult.Invalid(
-                        reason = AssetRejectionReason.AUDIO_DECODE_FAILED,
+                        errorMessage =
+                            context.getString(
+                                R.string.asset_error_audio_decode_failed_message,
+                            ),
+                        suggestion =
+                            context.getString(
+                                R.string.asset_error_audio_decode_failed_suggestion,
+                            ),
                     )
                 }
-                if (durationMs < 10_000L || durationMs > 300_000L) {
+                val minMs = if (isSfx) 100L else 10_000L
+                val maxMs = if (isSfx) 3_000L else 300_000L
+                if (durationMs < minMs || durationMs > maxMs) {
+                    val secText = String.format(Locale.getDefault(), "%.1f", durationMs / 1000f)
                     return AudioValidationResult.Invalid(
-                        reason = AssetRejectionReason.AUDIO_DURATION_OUT_OF_RANGE,
-                        durationSeconds = durationMs / 1000,
+                        errorMessage =
+                            context.getString(
+                                R.string.asset_error_audio_duration_seconds_message,
+                                secText,
+                            ),
+                        suggestion =
+                            if (isSfx) {
+                                context.getString(
+                                    R.string.asset_error_audio_sfx_duration_suggestion,
+                                )
+                            } else {
+                                context.getString(R.string.asset_error_audio_duration_suggestion)
+                            },
                     )
                 }
                 AudioValidationResult.Valid(
@@ -491,7 +583,8 @@ class AssetValidator(
             }
         } catch (_: Exception) {
             AudioValidationResult.Invalid(
-                reason = AssetRejectionReason.AUDIO_PARSE_FAILED,
+                errorMessage = context.getString(R.string.asset_error_audio_parse_failed_message),
+                suggestion = context.getString(R.string.asset_error_audio_parse_failed_suggestion),
             )
         } finally {
             tempFile.delete()
@@ -526,7 +619,8 @@ class AssetValidator(
             return "mp3"
         }
 
-        if (bytes.size >= 2 && (bytes[0].toInt() and 0xFF) == 0xFF &&
+        if (bytes.size >= 2 &&
+            (bytes[0].toInt() and 0xFF) == 0xFF &&
             (bytes[1].toInt() and 0xE0) == 0xE0
         ) {
             return "mp3"
@@ -542,44 +636,21 @@ class AssetValidator(
     }
 
     private fun readBytesFromUri(
+        context: Context,
         uri: Uri,
-        maxBytes: Int,
     ): ByteArray? =
         runCatching {
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                val output = ByteArrayOutputStream()
-                val chunk = ByteArray(DEFAULT_BUFFER_SIZE)
-                var total = 0
-                var exceededLimit = false
-                while (true) {
-                    val read = input.read(chunk)
-                    if (read == -1) break
-                    total += read
-                    if (total > maxBytes) {
-                        exceededLimit = true
-                        break
-                    }
-                    output.write(chunk, 0, read)
-                }
-                if (exceededLimit) null else output.toByteArray()
-            }
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         }.getOrNull()
 
-    /** Releases the bitmaps of a decoded GIF that is about to be rejected. */
-    private fun DecodedGif.recycleFrames() {
-        frames.forEach { frame -> runCatching { frame.bitmap.asAndroidBitmap().recycle() } }
-    }
-
-    private fun queryFileName(uri: Uri): String? =
+    private fun queryFileName(
+        context: Context,
+        uri: Uri,
+    ): String? =
         runCatching {
             context.contentResolver
-                .query(
-                    uri,
-                    arrayOf(OpenableColumns.DISPLAY_NAME),
-                    null,
-                    null,
-                    null,
-                )?.use { cursor ->
+                .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
                     if (cursor.moveToFirst()) {
                         val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                         if (idx >= 0) cursor.getString(idx) else null
@@ -589,12 +660,15 @@ class AssetValidator(
                 }
         }.getOrNull()
 
-    /** Aspect ratio of a width/height pair, or `null` when either side is not positive. */
+    /**
+     * Reduced width/height ratio such as "1:1". Returns an empty string when the dimensions are
+     * unusable, so callers can fall back to their own localized label.
+     */
     fun formatRatio(
         w: Int,
         h: Int,
-    ): String? {
-        if (w <= 0 || h <= 0) return null
+    ): String {
+        if (w <= 0 || h <= 0) return ""
         val g = gcd(w, h)
         return "${w / g}:${h / g}"
     }

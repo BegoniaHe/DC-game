@@ -144,11 +144,15 @@ class AppSettingsStateTest {
     }
 
     @Test
-    fun `a custom obstacle is complete only when both halves are present`() {
-        assertTrue(ObstacleSkin.Custom("cap", "body").isComplete)
-        assertFalse(ObstacleSkin.Custom("cap", null).isComplete)
-        assertFalse(ObstacleSkin.Custom(null, "body").isComplete)
-        assertFalse(ObstacleSkin.Custom(null, null).isComplete)
+    fun `a custom obstacle missing one half falls back to the first built in`() {
+        val state =
+            AppSettingsState(
+                selectedObstacleId = ObstacleSkin.CUSTOM_ID,
+                customPipeCapPath = "cap",
+                customPipeBodyPath = null,
+            )
+
+        assertEquals(ObstacleSkin.builtIns.first(), state.resolveActiveObstacle())
     }
 
     @Test

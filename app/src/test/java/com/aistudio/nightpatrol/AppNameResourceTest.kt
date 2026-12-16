@@ -23,7 +23,7 @@ class AppNameResourceTest {
     @Test
     fun `every difficulty exposes a distinct non blank label`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val labels = Difficulty.entries.map { context.getString(it.labelRes) }
+        val labels = Difficulty.entries.map { context.getString(it.displayNameRes) }
 
         assertTrue(labels.none { it.isBlank() })
         assertEquals(labels.size, labels.toSet().size)

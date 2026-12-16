@@ -2,46 +2,148 @@ package com.aistudio.nightpatrol.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.aistudio.nightpatrol.ui.screens.HighScoresScreen
+import androidx.navigation.navArgument
+import com.aistudio.nightpatrol.model.SkinCategory
+import com.aistudio.nightpatrol.ui.screens.GameScreen
 import com.aistudio.nightpatrol.ui.screens.HomeScreen
-import com.aistudio.nightpatrol.ui.screens.RecentScoresScreen
+import com.aistudio.nightpatrol.ui.screens.RecordsScreen
+import com.aistudio.nightpatrol.ui.screens.ResultScreen
 import com.aistudio.nightpatrol.ui.screens.SettingsScreen
-import com.aistudio.nightpatrol.ui.screens.game.GameScreen
-import com.aistudio.nightpatrol.ui.screens.skins.SkinSelectionScreen
+import com.aistudio.nightpatrol.ui.screens.SkinCategoryScreen
+import com.aistudio.nightpatrol.ui.screens.SkinSelectionScreen
 import com.aistudio.nightpatrol.viewmodel.MainViewModel
 
-/** Wires every screen to the shared [MainViewModel] and to the navigation graph. */
+/** Route table of the app. Arguments are named so the `navArgument` declarations stay in sync. */
+object Routes {
+    const val HOME = "home"
+    const val CATEGORY = "category"
+    const val RECORDS = "records"
+    const val SETTINGS = "settings"
+    const val GAME = "game"
+
+    const val ARG_CATEGORY = "category"
+    const val ARG_SCORE = "score"
+    const val ARG_IS_NEW_RECORD = "isNewRecord"
+
+    const val SKINS = "skins/{$ARG_CATEGORY}"
+    const val RESULT = "result/{$ARG_SCORE}/{$ARG_IS_NEW_RECORD}"
+
+    fun skins(category: SkinCategory): String = "skins/${category.name}"
+
+    fun result(
+        score: Int,
+        isNewRecord: Boolean,
+    ): String = "result/$score/$isNewRecord"
+}
+
 @Composable
-fun NightPatrolNavHost(viewModel: MainViewModel) {
-    val navController = rememberNavController()
+fun NightPatrolNavHost(
+    viewModel: MainViewModel,
+    modifier: Modifier = Modifier,
+    navController: NavHostController = rememberNavController(),
+) {
     val appState by viewModel.appState.collectAsStateWithLifecycle()
     val pendingImageUpload by viewModel.pendingImageUpload.collectAsStateWithLifecycle()
     val pendingAudioUpload by viewModel.pendingAudioUpload.collectAsStateWithLifecycle()
 
+    fun navigateHome() {
+        navController.popBackStack(Routes.HOME, inclusive = false)
+    }
+
     NavHost(
         navController = navController,
-        startDestination = NightPatrolDestination.HOME,
+        startDestination = Routes.HOME,
+        modifier = modifier,
     ) {
-        composable(NightPatrolDestination.HOME) {
+        composable(Routes.HOME) {
             HomeScreen(
                 appState = appState,
-                onSelectDifficulty = viewModel::setDifficulty,
-                onStartGame = { navController.navigate(NightPatrolDestination.GAME) },
-                onOpenHighScores = { navController.navigate(NightPatrolDestination.HIGH_SCORES) },
-                onOpenRecentScores = {
-                    navController.navigate(NightPatrolDestination.RECENT_SCORES)
+                onStartGame = { navController.navigate(Routes.GAME) },
+                onOpenVigilanteSkins = {
+                    navController.navigate(Routes.skins(SkinCategory.VIGILANTE))
                 },
-                onOpenSkins = { navController.navigate(NightPatrolDestination.SKINS) },
-                onOpenSettings = { navController.navigate(NightPatrolDestination.SETTINGS) },
+                onOpenRecords = { navController.navigate(Routes.RECORDS) },
+                onOpenSkinCategory = { navController.navigate(Routes.CATEGORY) },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onPlayButtonSfx = viewModel::playButtonSfx,
             )
         }
 
-        composable(NightPatrolDestination.GAME) {
+        composable(Routes.CATEGORY) {
+            SkinCategoryScreen(
+                appState = appState,
+                onSelectCategory = { cat -> navController.navigate(Routes.skins(cat)) },
+                onPlayButtonSfx = viewModel::playButtonSfx,
+                onBackToHome = ::navigateHome,
+            )
+        }
+
+        composable(
+            route = Routes.SKINS,
+            arguments =
+                listOf(
+                    navArgument(Routes.ARG_CATEGORY) { type = NavType.StringType },
+                ),
+        ) { backStackEntry ->
+            val categoryName = backStackEntry.arguments?.getString(Routes.ARG_CATEGORY)
+            val category =
+                SkinCategory.entries.find { it.name == categoryName }
+                    ?: SkinCategory.VIGILANTE
+            SkinSelectionScreen(
+                category = category,
+                appState = appState,
+                pendingImageUpload = pendingImageUpload,
+                onApplyCharacter = viewModel::applyCharacterSkin,
+                onApplyObstacle = viewModel::applyObstacleSkin,
+                onApplyBackground = viewModel::applyBackgroundSkin,
+                onSaveCustomPngName = viewModel::updateCustomPngName,
+                onSaveCustomGifName = viewModel::updateCustomGifName,
+                onPickImage = viewModel::validatePickedImage,
+                onConfirmImageUpload = viewModel::confirmImageUpload,
+                onDismissImageUpload = viewModel::dismissImageUpload,
+                onPlayButtonSfx = viewModel::playButtonSfx,
+                onBackToCategory = { navController.popBackStack() },
+                onBackToHome = ::navigateHome,
+            )
+        }
+
+        composable(Routes.RECORDS) {
+            RecordsScreen(
+                appState = appState,
+                onPlayButtonSfx = viewModel::playButtonSfx,
+                onBackToHome = ::navigateHome,
+            )
+        }
+
+        composable(Routes.SETTINGS) {
+            SettingsScreen(
+                appState = appState,
+                pendingAudioUpload = pendingAudioUpload,
+                onSelectDifficulty = viewModel::setDifficulty,
+                onSetBgmEnabled = viewModel::setBgmEnabled,
+                onSetBgmVolume = viewModel::setBgmVolume,
+                onSetSfxEnabled = viewModel::setSfxEnabled,
+                onSetSfxVolume = viewModel::setSfxVolume,
+                onSetMasterVolume = viewModel::setMasterVolume,
+                onPickAudio = viewModel::validatePickedAudio,
+                onConfirmAudioUpload = viewModel::confirmAudioUpload,
+                onDismissAudioUpload = viewModel::dismissAudioUpload,
+                onRestoreDefaultBgm = viewModel::restoreDefaultBgm,
+                onRestoreDefaultJumpSfx = viewModel::restoreDefaultJumpSfx,
+                onRestoreDefaultCrashSfx = viewModel::restoreDefaultCrashSfx,
+                onPlayButtonSfx = viewModel::playButtonSfx,
+                onBackToHome = ::navigateHome,
+            )
+        }
+
+        composable(Routes.GAME) {
             GameScreen(
                 appState = appState,
                 onPlayFlap = viewModel::playFlapSfx,
@@ -53,58 +155,40 @@ fun NightPatrolNavHost(viewModel: MainViewModel) {
                 onRecordScore = { score ->
                     viewModel.recordScore(appState.selectedDifficulty, score)
                 },
-                onExitToHome = { navController.popBackStack() },
+                onGameFinished = { score, isNewRecord ->
+                    navController.navigate(Routes.result(score, isNewRecord)) {
+                        popUpTo(Routes.GAME) { inclusive = true }
+                    }
+                },
+                onExitToHome = ::navigateHome,
             )
         }
 
-        composable(NightPatrolDestination.HIGH_SCORES) {
-            HighScoresScreen(
-                appState = appState,
+        composable(
+            route = Routes.RESULT,
+            arguments =
+                listOf(
+                    navArgument(Routes.ARG_SCORE) { type = NavType.IntType },
+                    navArgument(Routes.ARG_IS_NEW_RECORD) { type = NavType.BoolType },
+                ),
+        ) { backStackEntry ->
+            val score = backStackEntry.arguments?.getInt(Routes.ARG_SCORE) ?: 0
+            val isNewRecord =
+                backStackEntry.arguments?.getBoolean(Routes.ARG_IS_NEW_RECORD) ?: false
+            val bestScore =
+                appState.scoresByDifficulty[appState.selectedDifficulty]?.highScore ?: score
+            ResultScreen(
+                score = score,
+                bestScore = bestScore,
+                difficulty = appState.selectedDifficulty,
+                isNewRecord = isNewRecord,
+                onRetry = {
+                    navController.navigate(Routes.GAME) {
+                        popUpTo(Routes.RESULT) { inclusive = true }
+                    }
+                },
+                onExitToHome = ::navigateHome,
                 onPlayButtonSfx = viewModel::playButtonSfx,
-                onBack = { navController.popBackStack() },
-            )
-        }
-
-        composable(NightPatrolDestination.RECENT_SCORES) {
-            RecentScoresScreen(
-                appState = appState,
-                onPlayButtonSfx = viewModel::playButtonSfx,
-                onBack = { navController.popBackStack() },
-            )
-        }
-
-        composable(NightPatrolDestination.SKINS) {
-            SkinSelectionScreen(
-                appState = appState,
-                pendingImageUpload = pendingImageUpload,
-                onApplyCharacter = viewModel::applyCharacterSkin,
-                onApplyObstacle = viewModel::applyObstacleSkin,
-                onApplyBackground = viewModel::applyBackgroundSkin,
-                onRestoreDefaultBackground = viewModel::restoreDefaultBackground,
-                onSaveCustomPngName = viewModel::updateCustomPngName,
-                onSaveCustomGifName = viewModel::updateCustomGifName,
-                onPickImage = viewModel::validatePickedImage,
-                onConfirmImageUpload = viewModel::confirmImageUpload,
-                onDismissImageUpload = viewModel::dismissImageUpload,
-                onPlayButtonSfx = viewModel::playButtonSfx,
-                onBack = { navController.popBackStack() },
-            )
-        }
-
-        composable(NightPatrolDestination.SETTINGS) {
-            SettingsScreen(
-                appState = appState,
-                pendingAudioUpload = pendingAudioUpload,
-                onSetBgmEnabled = viewModel::setBgmEnabled,
-                onSetBgmVolume = viewModel::setBgmVolume,
-                onSetSfxEnabled = viewModel::setSfxEnabled,
-                onSetSfxVolume = viewModel::setSfxVolume,
-                onPickCustomBgm = viewModel::validatePickedAudio,
-                onConfirmCustomBgm = viewModel::confirmAudioUpload,
-                onDismissCustomBgm = viewModel::dismissAudioUpload,
-                onRestoreDefaultBgm = viewModel::restoreDefaultBgm,
-                onPlayButtonSfx = viewModel::playButtonSfx,
-                onBack = { navController.popBackStack() },
             )
         }
     }

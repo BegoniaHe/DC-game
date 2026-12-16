@@ -6,7 +6,7 @@ import com.aistudio.nightpatrol.R
 
 enum class Difficulty(
     val id: String,
-    @StringRes val labelRes: Int,
+    @StringRes val displayNameRes: Int,
     val gravity: Float,
     val obstacleSpeed: Float,
     val gapHeightPx: Float,
@@ -25,10 +25,11 @@ enum class Difficulty(
 
 enum class SkinCategory(
     @StringRes val titleRes: Int,
+    @StringRes val descRes: Int,
 ) {
-    VIGILANTE(R.string.skin_category_vigilante),
-    OBSTACLE(R.string.skin_category_obstacle),
-    BACKGROUND(R.string.skin_category_background),
+    VIGILANTE(R.string.skin_category_vigilante, R.string.skin_category_vigilante_desc),
+    OBSTACLE(R.string.skin_category_obstacle, R.string.skin_category_obstacle_desc),
+    BACKGROUND(R.string.skin_category_background, R.string.skin_category_background_desc),
 }
 
 sealed class CharacterSkin(
@@ -36,71 +37,79 @@ sealed class CharacterSkin(
     open val isCustom: Boolean,
     open val isAnimatedGif: Boolean,
 ) {
+    /** User-typed name of a custom slot; empty when the slot still uses its default name. */
+    open val name: String = ""
+
+    /** String resource that names the skin whenever [name] is blank. */
+    @get:StringRes
+    open val nameRes: Int = 0
+
     data class BuiltIn(
         override val id: String,
-        @StringRes val nameRes: Int,
+        @StringRes override val nameRes: Int,
         @DrawableRes val resId: Int,
     ) : CharacterSkin(id, isCustom = false, isAnimatedGif = false)
 
-    /** [name] is `null` while the user has not renamed the slot; the UI shows the default then. */
     data class CustomStaticPng(
-        val name: String?,
+        override val name: String,
         val filePath: String?,
-    ) : CharacterSkin(CUSTOM_PNG_ID, isCustom = true, isAnimatedGif = false)
+    ) : CharacterSkin(CUSTOM_PNG_ID, isCustom = true, isAnimatedGif = false) {
+        override val nameRes: Int = DEFAULT_CUSTOM_PNG_NAME
+    }
 
-    /** [name] is `null` while the user has not renamed the slot; the UI shows the default then. */
     data class CustomDynamicGif(
-        val name: String?,
+        override val name: String,
         val filePath: String?,
-    ) : CharacterSkin(CUSTOM_GIF_ID, isCustom = true, isAnimatedGif = true)
+    ) : CharacterSkin(CUSTOM_GIF_ID, isCustom = true, isAnimatedGif = true) {
+        override val nameRes: Int = DEFAULT_CUSTOM_GIF_NAME
+    }
 
     companion object {
         const val DEFAULT_ID = "bird_01"
         const val CUSTOM_PNG_ID = "custom_png"
         const val CUSTOM_GIF_ID = "custom_gif"
+
+        @StringRes
+        val DEFAULT_CUSTOM_PNG_NAME: Int = R.string.skin_custom_static_default_nickname
+
+        @StringRes
+        val DEFAULT_CUSTOM_GIF_NAME: Int = R.string.skin_custom_gif_default_nickname
         const val MAX_CUSTOM_NICKNAME_LENGTH = 8
-
-        /** Nickname shown for the custom static slot until the user types their own. */
-        @StringRes
-        val DEFAULT_CUSTOM_PNG_NAME_RES = R.string.skin_custom_static_default_name
-
-        /** Nickname shown for the custom animated slot until the user types their own. */
-        @StringRes
-        val DEFAULT_CUSTOM_GIF_NAME_RES = R.string.skin_custom_dynamic_default_name
 
         val builtIns: List<BuiltIn> =
             listOf(
-                BuiltIn("bird_01", R.string.skin_character_bird_01, R.drawable.bird_01),
-                BuiltIn("bird_02", R.string.skin_character_bird_02, R.drawable.bird_02),
-                BuiltIn("bird_03", R.string.skin_character_bird_03, R.drawable.bird_03),
-                BuiltIn("bird_04", R.string.skin_character_bird_04, R.drawable.bird_04),
-                BuiltIn("bird_05", R.string.skin_character_bird_05, R.drawable.bird_05),
-                BuiltIn("bird_06", R.string.skin_character_bird_06, R.drawable.bird_06),
-                BuiltIn("bird_07", R.string.skin_character_bird_07, R.drawable.bird_07),
-                BuiltIn("bird_08", R.string.skin_character_bird_08, R.drawable.bird_08),
+                BuiltIn("bird_01", R.string.skin_character_bird_01_short_name, R.drawable.bird_01),
+                BuiltIn("bird_02", R.string.skin_character_bird_02_short_name, R.drawable.bird_02),
+                BuiltIn("bird_03", R.string.skin_character_bird_03_short_name, R.drawable.bird_03),
+                BuiltIn("bird_04", R.string.skin_character_bird_04_short_name, R.drawable.bird_04),
+                BuiltIn("bird_05", R.string.skin_character_bird_05_short_name, R.drawable.bird_05),
+                BuiltIn("bird_06", R.string.skin_character_bird_06_short_name, R.drawable.bird_06),
+                BuiltIn("bird_07", R.string.skin_character_bird_07_short_name, R.drawable.bird_07),
+                BuiltIn("bird_08", R.string.skin_character_bird_08_short_name, R.drawable.bird_08),
             )
     }
 }
 
 sealed class ObstacleSkin(
     open val id: String,
-    @StringRes open val nameRes: Int,
     open val isCustom: Boolean,
 ) {
+    /** String resource of the display name of the skin. */
+    @get:StringRes
+    open val nameRes: Int = 0
+
     data class BuiltIn(
         override val id: String,
         @StringRes override val nameRes: Int,
         @DrawableRes val capResId: Int,
         @DrawableRes val bodyResId: Int,
-    ) : ObstacleSkin(id, nameRes, isCustom = false)
+    ) : ObstacleSkin(id, isCustom = false)
 
     data class Custom(
         val capPath: String?,
         val bodyPath: String?,
-    ) : ObstacleSkin(CUSTOM_ID, R.string.skin_custom_obstacle_name, isCustom = true) {
-        /** A custom obstacle is only usable once both halves have been uploaded. */
-        val isComplete: Boolean
-            get() = capPath != null && bodyPath != null
+    ) : ObstacleSkin(CUSTOM_ID, isCustom = true) {
+        override val nameRes: Int = R.string.skin_custom_obstacle_name
     }
 
     companion object {
@@ -111,25 +120,25 @@ sealed class ObstacleSkin(
             listOf(
                 BuiltIn(
                     "pipe_01",
-                    R.string.skin_obstacle_pipe_01,
+                    R.string.skin_obstacle_pipe_01_short_name,
                     R.drawable.pipe_01_cap,
                     R.drawable.pipe_01_body,
                 ),
                 BuiltIn(
                     "pipe_02",
-                    R.string.skin_obstacle_pipe_02,
+                    R.string.skin_obstacle_pipe_02_short_name,
                     R.drawable.pipe_02_cap,
                     R.drawable.pipe_02_body,
                 ),
                 BuiltIn(
                     "pipe_03",
-                    R.string.skin_obstacle_pipe_03,
+                    R.string.skin_obstacle_pipe_03_short_name,
                     R.drawable.pipe_03_cap,
                     R.drawable.pipe_03_body,
                 ),
                 BuiltIn(
                     "pipe_04",
-                    R.string.skin_obstacle_pipe_04,
+                    R.string.skin_obstacle_pipe_04_short_name,
                     R.drawable.pipe_04_cap,
                     R.drawable.pipe_04_body,
                 ),
@@ -139,19 +148,23 @@ sealed class ObstacleSkin(
 
 sealed class BackgroundSkin(
     open val id: String,
-    @StringRes open val nameRes: Int,
     open val isCustom: Boolean,
 ) {
+    /** String resource of the display name of the skin. */
+    @get:StringRes
+    open val nameRes: Int = 0
+
     data class BuiltIn(
         override val id: String,
         @StringRes override val nameRes: Int,
         @DrawableRes val resId: Int,
-        @StringRes val seamlessNoteRes: Int? = null,
-    ) : BackgroundSkin(id, nameRes, isCustom = false)
+    ) : BackgroundSkin(id, isCustom = false)
 
     data class Custom(
         val filePath: String?,
-    ) : BackgroundSkin(CUSTOM_ID, R.string.skin_custom_background_name, isCustom = true)
+    ) : BackgroundSkin(CUSTOM_ID, isCustom = true) {
+        override val nameRes: Int = R.string.skin_custom_background_name
+    }
 
     companion object {
         const val DEFAULT_ID = "bg_01"
@@ -161,34 +174,36 @@ sealed class BackgroundSkin(
             listOf(
                 BuiltIn(
                     "bg_01",
-                    R.string.skin_background_bg_01,
+                    R.string.skin_background_bg_01_short_name,
                     R.drawable.bg_01,
-                    R.string.skin_background_bottom_edge_note,
                 ),
                 BuiltIn(
                     "bg_02",
-                    R.string.skin_background_bg_02,
+                    R.string.skin_background_bg_02_short_name,
                     R.drawable.bg_02,
-                    R.string.skin_background_bottom_edge_note,
                 ),
                 BuiltIn(
                     "bg_03",
-                    R.string.skin_background_bg_03,
+                    R.string.skin_background_bg_03_short_name,
                     R.drawable.bg_03,
-                    R.string.skin_background_corner_seam_note,
                 ),
-                BuiltIn("bg_04", R.string.skin_background_bg_04, R.drawable.bg_04),
-                BuiltIn("bg_05", R.string.skin_background_bg_05, R.drawable.bg_05),
-                BuiltIn("bg_06", R.string.skin_background_bg_06, R.drawable.bg_06),
-                BuiltIn("bg_07", R.string.skin_background_bg_07, R.drawable.bg_07),
-                BuiltIn("bg_08", R.string.skin_background_bg_08, R.drawable.bg_08),
+                BuiltIn("bg_04", R.string.skin_background_bg_04_short_name, R.drawable.bg_04),
+                BuiltIn("bg_05", R.string.skin_background_bg_05_short_name, R.drawable.bg_05),
+                BuiltIn("bg_06", R.string.skin_background_bg_06_short_name, R.drawable.bg_06),
+                BuiltIn("bg_07", R.string.skin_background_bg_07_short_name, R.drawable.bg_07),
+                BuiltIn("bg_08", R.string.skin_background_bg_08_short_name, R.drawable.bg_08),
             )
     }
 }
 
+data class ScoreRecord(
+    val score: Int,
+    val date: String,
+)
+
 data class DifficultyScores(
     val highScore: Int = 0,
-    val recentScores: List<Int> = emptyList(),
+    val recentRecords: List<ScoreRecord> = emptyList(),
 )
 
 data class AppSettingsState(
@@ -196,27 +211,37 @@ data class AppSettingsState(
     val selectedCharacterId: String = CharacterSkin.DEFAULT_ID,
     val selectedObstacleId: String = ObstacleSkin.DEFAULT_ID,
     val selectedBackgroundId: String = BackgroundSkin.DEFAULT_ID,
-    val customPngName: String? = null,
+    val customPngName: String = "",
     val customPngPath: String? = null,
-    val customGifName: String? = null,
+    val customGifName: String = "",
     val customGifPath: String? = null,
     val customPipeCapPath: String? = null,
     val customPipeBodyPath: String? = null,
     val customBgPath: String? = null,
     val customBgmPath: String? = null,
     val customBgmFileName: String? = null,
+    val customJumpSfxPath: String? = null,
+    val customJumpSfxName: String? = null,
+    val customCrashSfxPath: String? = null,
+    val customCrashSfxName: String? = null,
     val bgmEnabled: Boolean = true,
-    val bgmVolume: Float = 0.55f,
+    val bgmVolume: Float = 0.70f,
     val sfxEnabled: Boolean = true,
-    val sfxVolume: Float = 0.90f,
+    val sfxVolume: Float = 0.80f,
+    val masterVolume: Float = 0.85f,
     val scoresByDifficulty: Map<Difficulty, DifficultyScores> =
-        Difficulty.entries.associateWith { DifficultyScores() },
+        Difficulty.entries.associateWith {
+            DifficultyScores()
+        },
 ) {
     fun resolveActiveCharacter(): CharacterSkin =
         when (selectedCharacterId) {
             CharacterSkin.CUSTOM_PNG_ID -> {
                 if (customPngPath != null) {
-                    CharacterSkin.CustomStaticPng(customPngName, customPngPath)
+                    CharacterSkin.CustomStaticPng(
+                        name = customPngName.trim(),
+                        filePath = customPngPath,
+                    )
                 } else {
                     CharacterSkin.builtIns.first()
                 }
@@ -224,7 +249,10 @@ data class AppSettingsState(
 
             CharacterSkin.CUSTOM_GIF_ID -> {
                 if (customGifPath != null) {
-                    CharacterSkin.CustomDynamicGif(customGifName, customGifPath)
+                    CharacterSkin.CustomDynamicGif(
+                        name = customGifName.trim(),
+                        filePath = customGifPath,
+                    )
                 } else {
                     CharacterSkin.builtIns.first()
                 }
@@ -237,8 +265,7 @@ data class AppSettingsState(
         }
 
     fun resolveActiveObstacle(): ObstacleSkin =
-        if (selectedObstacleId == ObstacleSkin.CUSTOM_ID &&
-            customPipeCapPath != null &&
+        if (selectedObstacleId == ObstacleSkin.CUSTOM_ID && customPipeCapPath != null &&
             customPipeBodyPath != null
         ) {
             ObstacleSkin.Custom(customPipeCapPath, customPipeBodyPath)

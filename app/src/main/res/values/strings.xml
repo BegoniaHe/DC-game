@@ -6,10 +6,6 @@
 
     <!-- ============================================================ -->
     <!-- Common labels shared by several screens                       -->
-    <!-- ============================================================ -->
-
-    <!-- Content description of the back arrow in the top app bar of every secondary screen. -->
-    <string name="common_back">返回</string>
 
     <!-- Label of the dialog button that closes the dialog without applying the change. -->
     <string name="common_cancel">取消</string>
@@ -20,39 +16,29 @@
     <!-- Fallback shown wherever the width/height ratio of an image cannot be computed. -->
     <string name="common_unknown">未知</string>
 
-    <!-- Status badge of a skin card that is the one currently applied to the game. -->
-    <string name="common_in_use">使用中</string>
-
-    <!-- Status badge of a skin card that is being previewed but has not been applied yet. -->
-    <string name="common_previewing">预览中</string>
-
-    <!-- Status hint telling the user that tapping the skin card opens a preview of it. -->
-    <string name="common_tap_to_preview">点击预览</string>
-
-    <!-- Label of the button that applies the skin currently shown in the preview panel. -->
-    <string name="common_confirm_apply">确认应用</string>
-
-    <!-- Label of the button that leaves the skin preview without applying the skin. -->
-    <string name="common_cancel_preview">取消预览</string>
-
     <!-- Placeholder shown in an obstacle preview when the cap or the body is still missing. -->
     <string name="common_pipe_upload_both">需上传端头与柱身</string>
 
     <!-- Placeholder shown where a custom asset thumbnail would be when nothing is uploaded. -->
     <string name="common_not_uploaded">未上传</string>
 
-    <!-- Label of the button that saves the nickname typed for a custom asset. -->
-    <string name="common_save_nickname">保存昵称</string>
-
-    <!-- Label and content description of the action that leaves a run and returns to home. -->
-    <string name="common_back_to_home">返回首页</string>
-
     <!-- A single score value followed by its unit, used in the score list rows. -->
     <string name="common_score_value"><xliff:g id="score" example="12">%1$d</xliff:g> 分</string>
 
+    <!-- Label of the back action or button that leaves a screen and returns to the main menu. -->
+    <string name="common_back_to_main_menu">返回主菜单</string>
+
+    <!-- Label of the confirm button in the sticky skin preview bar and in the audio upload dialog. -->
+    <string name="common_confirm_use">确认使用</string>
+
+    <!-- Upload status of a custom asset slot that already holds an uploaded file. -->
+    <string name="common_uploaded">已上传</string>
+
+    <!-- Decorative four-pointed star glyph used in the home footer and at the top of the result screen. -->
+    <string name="common_star_ornament">✦</string>
+
     <!-- ============================================================ -->
     <!-- Difficulty names                                              -->
-    <!-- ============================================================ -->
 
     <!-- Label of the easiest difficulty chip: slow obstacles and a wide gap. -->
     <string name="difficulty_easy">简单</string>
@@ -68,7 +54,6 @@
 
     <!-- ============================================================ -->
     <!-- Skin names (categories, built-in assets, custom asset names)  -->
-    <!-- ============================================================ -->
 
     <!-- Tab label of the vigilante (character) category in the skin picker. -->
     <string name="skin_category_vigilante">义警</string>
@@ -79,109 +64,134 @@
     <!-- Tab label of the background category in the skin picker. -->
     <string name="skin_category_background">背景</string>
 
-    <!-- Display name of the 1st built-in character skin. -->
-    <string name="skin_character_bird_01">蝙蝠侠_布鲁斯</string>
+    <!-- Short display name of the 6th built-in character skin shown on the skin picker cards. -->
+    <string name="skin_character_bird_06_short_name">小乔</string>
 
-    <!-- Display name of the 2nd built-in character skin. -->
-    <string name="skin_character_bird_02">夜翼_迪克</string>
+    <!-- Short display name of the 7th built-in character skin shown on the skin picker cards. -->
+    <string name="skin_character_bird_07_short_name">康纳</string>
 
-    <!-- Display name of the 3rd built-in character skin. -->
-    <string name="skin_character_bird_03">红头罩_杰森</string>
-
-    <!-- Display name of the 4th built-in character skin. -->
-    <string name="skin_character_bird_04">红罗宾_提姆</string>
-
-    <!-- Display name of the 5th built-in character skin. -->
-    <string name="skin_character_bird_05">罗宾_达米安</string>
-
-    <!-- Display name of the 6th built-in character skin. -->
-    <string name="skin_character_bird_06">超级小子_小乔</string>
-
-    <!-- Display name of the 7th built-in character skin. -->
-    <string name="skin_character_bird_07">超级小子_康纳</string>
-
-    <!-- Display name of the 8th built-in character skin. -->
-    <string name="skin_character_bird_08">超人_克拉克</string>
-
-    <!-- Default nickname of the custom static PNG character slot until the user renames it. -->
-    <string name="skin_custom_static_default_name">自定义静态</string>
-
-    <!-- Default nickname of the custom animated GIF character slot until the user renames it. -->
-    <string name="skin_custom_dynamic_default_name">自定义动态</string>
-
-    <!-- Display name of the 1st built-in obstacle skin pair. -->
-    <string name="skin_obstacle_pipe_01">哥谭亮窗大厦</string>
-
-    <!-- Display name of the 2nd built-in obstacle skin pair. -->
-    <string name="skin_obstacle_pipe_02">暗夜蝙蝠塔</string>
-
-    <!-- Display name of the 3rd built-in obstacle skin pair. -->
-    <string name="skin_obstacle_pipe_03">红头罩高塔</string>
-
-    <!-- Display name of the 4th built-in obstacle skin pair. -->
-    <string name="skin_obstacle_pipe_04">哨兵黄线塔</string>
+    <!-- Short display name of the 8th built-in character skin shown on the skin picker cards. -->
+    <string name="skin_character_bird_08_short_name">超人</string>
 
     <!-- Display name of the custom obstacle slot that the user fills with their own cap and body. -->
     <string name="skin_custom_obstacle_name">自定义障碍</string>
 
-    <!-- Display name of the 1st built-in background skin. -->
-    <string name="skin_background_bg_01">01号 深红哥谭</string>
-
-    <!-- Display name of the 2nd built-in background skin. -->
-    <string name="skin_background_bg_02">02号 炽红哥谭</string>
-
-    <!-- Display name of the 3rd built-in background skin. -->
-    <string name="skin_background_bg_03">03号 霓虹幽蓝</string>
-
-    <!-- Display name of the 4th built-in background skin. -->
-    <string name="skin_background_bg_04">04号 灰雾都市</string>
-
-    <!-- Display name of the 5th built-in background skin. -->
-    <string name="skin_background_bg_05">05号 暗红天际</string>
-
-    <!-- Display name of the 6th built-in background skin. -->
-    <string name="skin_background_bg_06">06号 赤红天际</string>
-
-    <!-- Display name of the 7th built-in background skin. -->
-    <string name="skin_background_bg_07">07号 墨绿天际</string>
-
-    <!-- Display name of the 8th built-in background skin. -->
-    <string name="skin_background_bg_08">08号 深蓝天际</string>
-
     <!-- Display name of the custom background slot that the user fills with their own PNG. -->
     <string name="skin_custom_background_name">自定义背景</string>
 
-    <!-- Note shown next to the 1st and 2nd built-in backgrounds: their bottom edge has a slight colour difference when the image wraps around. -->
-    <string name="skin_background_bottom_edge_note">底部边缘建筑轮廓存在轻微色差</string>
+    <!-- Description under the vigilante category card in the skin category picker. -->
+    <string name="skin_category_vigilante_desc">选择你的飞行搭档</string>
 
-    <!-- Note shown next to the 3rd built-in background: its bottom corners have a hair-thin seam when the image wraps around. -->
-    <string name="skin_background_corner_seam_note">底角存在极细微接缝像素</string>
+    <!-- Description under the obstacle category card in the skin category picker. -->
+    <string name="skin_category_obstacle_desc">更换飞行途中遇到的障碍</string>
+
+    <!-- Description under the background category card in the skin category picker. -->
+    <string name="skin_category_background_desc">选择你的夜巡场景</string>
+
+    <!-- Short display name of the 1st built-in character skin shown on the skin picker cards. -->
+    <string name="skin_character_bird_01_short_name">蝙蝠侠</string>
+
+    <!-- Short display name of the 2nd built-in character skin shown on the skin picker cards. -->
+    <string name="skin_character_bird_02_short_name">夜翼</string>
+
+    <!-- Short display name of the 3rd built-in character skin shown on the skin picker cards. -->
+    <string name="skin_character_bird_03_short_name">红头罩</string>
+
+    <!-- Short display name of the 4th built-in character skin shown on the skin picker cards. -->
+    <string name="skin_character_bird_04_short_name">红罗宾</string>
+
+    <!-- Short display name of the 5th built-in character skin shown on the skin picker cards. -->
+    <string name="skin_character_bird_05_short_name">罗宾</string>
+
+    <!-- Default nickname of the custom static PNG character slot until the user renames it. -->
+    <string name="skin_custom_static_default_nickname">静态自定义角色</string>
+
+    <!-- Default nickname of the custom animated GIF character slot until the user renames it. -->
+    <string name="skin_custom_gif_default_nickname">动态自定义角色</string>
+
+    <!-- Short display name of the 1st built-in obstacle skin pair shown on the skin picker cards. -->
+    <string name="skin_obstacle_pipe_01_short_name">障碍物一</string>
+
+    <!-- Short display name of the 2nd built-in obstacle skin pair shown on the skin picker cards. -->
+    <string name="skin_obstacle_pipe_02_short_name">障碍物二</string>
+
+    <!-- Short display name of the 3rd built-in obstacle skin pair shown on the skin picker cards. -->
+    <string name="skin_obstacle_pipe_03_short_name">障碍物三</string>
+
+    <!-- Short display name of the 4th built-in obstacle skin pair shown on the skin picker cards. -->
+    <string name="skin_obstacle_pipe_04_short_name">障碍物四</string>
+
+    <!-- Short display name of the 1st built-in background skin shown on the skin picker cards. -->
+    <string name="skin_background_bg_01_short_name">背景一</string>
+
+    <!-- Short display name of the 2nd built-in background skin shown on the skin picker cards. -->
+    <string name="skin_background_bg_02_short_name">背景二</string>
+
+    <!-- Short display name of the 3rd built-in background skin shown on the skin picker cards. -->
+    <string name="skin_background_bg_03_short_name">背景三</string>
+
+    <!-- Short display name of the 4th built-in background skin shown on the skin picker cards. -->
+    <string name="skin_background_bg_04_short_name">背景四</string>
+
+    <!-- Short display name of the 5th built-in background skin shown on the skin picker cards. -->
+    <string name="skin_background_bg_05_short_name">背景五</string>
+
+    <!-- Short display name of the 6th built-in background skin shown on the skin picker cards. -->
+    <string name="skin_background_bg_06_short_name">背景六</string>
+
+    <!-- Short display name of the 7th built-in background skin shown on the skin picker cards. -->
+    <string name="skin_background_bg_07_short_name">背景七</string>
+
+    <!-- Short display name of the 8th built-in background skin shown on the skin picker cards. -->
+    <string name="skin_background_bg_08_short_name">背景八</string>
 
     <!-- ============================================================ -->
     <!-- Home screen                                                   -->
-    <!-- ============================================================ -->
 
     <!-- Label of the primary button on the home screen that starts a run. -->
     <string name="home_start_button">开始游戏</string>
 
-    <!-- Caption above the four difficulty chips on the home screen. -->
-    <string name="home_difficulty_selector_label">选择夜巡难度</string>
+    <!-- Decorative English wordmark shown under the app name in the brand header. -->
+    <string name="home_logo_subtitle">NIGHT PATROL SIMULATOR</string>
 
-    <!-- Badge under the character name on the home screen, shown when the applied character is an animated GIF. -->
-    <string name="home_character_gif_badge">动态 GIF 义警</string>
+    <!-- Decorative English kicker inside the home hero panel. -->
+    <string name="home_hero_kicker">GOTHAM CITY · NIGHT WATCH</string>
+
+    <!-- First line of the hero headline on the home screen. -->
+    <string name="home_hero_title_line1">夜巡小游戏，</string>
+
+    <!-- Second, gold-highlighted line of the hero headline on the home screen. -->
+    <string name="home_hero_title_line2">开始夜巡吧！</string>
+
+    <!-- Supporting sentence under the hero headline. -->
+    <string name="home_hero_subtitle">选择你的义警，穿越哥谭夜空。</string>
+
+    <!-- Decorative English label at the top-left of the start panel. -->
+    <string name="home_ready_label">READY, VIGILANTE?</string>
+
+    <!-- Action that opens the skin picker from the start panel. -->
+    <string name="home_change_character_action">更换</string>
+
+    <!-- Decorative English footer line on the home screen. -->
+    <string name="home_footer">GOTHAM IS WATCHING</string>
+
+    <!-- Decorative English hint shown next to the home footer. -->
+    <string name="home_footer_hint">TAP TO FLY</string>
+
+    <!-- Best-score capsule on the start panel including the score value: the difficulty and the score. -->
+    <string name="home_best_score_with_value"><xliff:g id="difficulty" example="普通">%1$s</xliff:g>最高分 <xliff:g id="score" example="12">%2$d</xliff:g></string>
+
+    <!-- Label in front of the name of the character that will be used in the next run. -->
+    <string name="home_current_character_label">当前义警：</string>
+
+    <!-- Content description of the arrow icon of the change-character action on the home screen. -->
+    <string name="home_change_character_content_description">更换义警</string>
+
+    <!-- Title of the home menu tile that opens the recent score screen. -->
+    <string name="home_menu_recent_scores">最近20次记录</string>
 
     <!-- ============================================================ -->
     <!-- Gameplay and game over                                        -->
-    <!-- ============================================================ -->
-
-    <!-- Hint shown at the bottom of the playfield while the run has not started yet. -->
-    <string name="game_ready_prompt">点击屏幕任意位置起飞</string>
-
-    <!-- Headline of the end-of-run card. -->
-    <string name="game_over_title">夜巡结束</string>
-
-    <!-- Subtitle of the end-of-run card: the difficulty played and the character used, separated by a middle dot. -->
-    <string name="game_over_subtitle">"当前难度：%1$s  ·  角色：%2$s"</string>
 
     <!-- Caption above this run's score on the end-of-run card. -->
     <string name="game_over_score_label">本局得分</string>
@@ -189,254 +199,227 @@
     <!-- Caption above the best score on the end-of-run card when this run set a new record. -->
     <string name="game_over_new_best">新纪录！</string>
 
-    <!-- Caption above the best score on the end-of-run card when the record was not beaten. -->
-    <string name="game_over_best">历史最高</string>
+    <!-- Label in front of the best score in the game HUD; the placeholder is the selected difficulty. -->
+    <string name="game_best_score_label"><xliff:g id="difficulty" example="普通">%1$s</xliff:g>最高分</string>
 
-    <!-- Label of the end-of-run button that starts another run immediately. -->
-    <string name="game_over_restart_button">再来一局</string>
+    <!-- Text and content description of the pause button in the game HUD. -->
+    <string name="game_pause_button">暂停</string>
+
+    <!-- Hint shown at the bottom of the playfield while the run has not started yet. -->
+    <string name="game_tap_to_start_hint">轻点屏幕开始飞行</string>
+
+    <!-- Headline of the pause overlay. -->
+    <string name="game_paused_title">游戏暂停</string>
+
+    <!-- Label of the pause overlay button that resumes the paused run. -->
+    <string name="game_resume_button">继续游戏</string>
+
+    <!-- Label of the pause overlay button that restarts the run from zero. -->
+    <string name="game_restart_button">重新开始</string>
+
+    <!-- Hint shown under the playfield explaining how to lift the character. -->
+    <string name="game_footer_hint">轻点屏幕，让义警向上飞</string>
+
+    <!-- Decorative English kicker at the top of the end-of-run screen. -->
+    <string name="result_kicker">PATROL COMPLETE</string>
+
+    <!-- Headline of the end-of-run card when the record was not beaten. -->
+    <string name="result_title_finished">本次巡逻结束</string>
+
+    <!-- Subtitle of the end-of-run card when this run set a new record. -->
+    <string name="result_subtitle_new_best">你刷新了自己的最佳成绩。</string>
+
+    <!-- Subtitle of the end-of-run card when the record was not beaten. -->
+    <string name="result_subtitle_try_again">再试一次，向100分进发。</string>
+
+    <!-- Caption above the best score card on the end-of-run screen; the placeholder is the difficulty played. -->
+    <string name="result_best_score_label"><xliff:g id="difficulty" example="普通">%1$s</xliff:g>历史最高分</string>
+
+    <!-- Label of the end-of-run button that starts another run immediately, long form. -->
+    <string name="result_retry_button">重新挑战</string>
 
     <!-- ============================================================ -->
     <!-- High score and recent score screens                           -->
-    <!-- ============================================================ -->
 
     <!-- Title of the high score screen and of the home screen button that opens it. -->
     <string name="scores_high_title">历史最高分</string>
 
-    <!-- Title of the recent score screen and of the home screen button that opens it. -->
-    <string name="scores_recent_title">最近20次成绩</string>
+    <!-- Decorative English kicker of the records screen header. -->
+    <string name="records_kicker">FLIGHT LOG</string>
 
-    <!-- Caption above the high score card telling which difficulty is being viewed. -->
-    <string name="scores_viewing_difficulty">当前查看难度：%1$s</string>
+    <!-- Title of the records screen header. -->
+    <string name="records_title">巡逻记录</string>
 
-    <!-- Number of runs recorded for the difficulty shown on the high score screen. -->
-    <plurals name="scores_recorded_run_count">
-        <item quantity="other">最近记录局数：<xliff:g id="count" example="7">%1$d</xliff:g> 次</item>
-    </plurals>
+    <!-- Subtitle of the records screen header. -->
+    <string name="records_subtitle">最近20次挑战成绩</string>
 
-    <!-- Heading above the list that summarises the best score of every difficulty. -->
-    <string name="scores_overview_title">各难度最高分总览</string>
+    <!-- Caption of the best score card on the records screen; the placeholder is the difficulty being viewed. -->
+    <string name="records_best_score_label"><xliff:g id="difficulty" example="普通">%1$s</xliff:g> · 历史最高分</string>
 
-    <!-- Caption above the recent score list telling which difficulty is being viewed and how many runs are kept. -->
-    <string name="scores_recent_viewing_difficulty">当前查看难度：%1$s（最多保留最近 20 次）</string>
-
-    <!-- Empty state of the recent score list when the selected difficulty has no run recorded yet. -->
-    <plurals name="scores_recent_empty">
-        <item quantity="other">该难度暂无夜巡成绩，快去挑战吧！</item>
-    </plurals>
-
-    <!-- Label of the newest (topmost) row of the recent score list. -->
-    <plurals name="scores_recent_entry_latest">
-        <item quantity="other">第 1 条（最新）</item>
-    </plurals>
-
-    <!-- Label of a recent score row numbered from the top of the list. -->
-    <plurals name="scores_recent_entry_index">
-        <item quantity="other">第 <xliff:g id="position" example="2">%1$d</xliff:g> 条</item>
-    </plurals>
+    <!-- Empty state of the records list when the selected difficulty has no run recorded yet. -->
+    <string name="records_empty_message">这个难度还没有记录，开始第一次挑战吧。</string>
 
     <!-- ============================================================ -->
     <!-- Skin picker                                                   -->
-    <!-- ============================================================ -->
 
     <!-- Title of the skin picker screen and of the home screen button that opens it. -->
     <string name="skins_title">选择皮肤</string>
 
-    <!-- Caption of the vigilante preview panel while a skin is being previewed. -->
-    <string name="skins_vigilante_preview_title">预览义警（需点击确认才正式应用）</string>
+    <!-- Label of the back action that returns from the skin picker to the category list. -->
+    <string name="skins_back_to_category">返回分类</string>
 
-    <!-- Caption of the vigilante preview panel showing which character is currently applied. -->
-    <string name="skins_vigilante_applied_title">当前已应用义警：%1$s</string>
+    <!-- Decorative English kicker of the skin picker header. -->
+    <string name="skins_picker_kicker">CHOOSE YOUR STYLE</string>
 
-    <!-- Description under a built-in character name explaining that built-in names cannot be edited. -->
-    <string name="skins_vigilante_builtin_note">内置静态角色（名称不可编辑）</string>
+    <!-- Title of the skin picker header; the placeholder is the category being picked. -->
+    <string name="skins_picker_title">选择<xliff:g id="category" example="义警">%1$s</xliff:g></string>
 
-    <!-- Description under the custom static character name. -->
-    <string name="skins_vigilante_custom_static_note">独立静态 PNG 自定义角色</string>
+    <!-- Subtitle of the skin picker header explaining that a skin is only applied after confirming. -->
+    <string name="skins_picker_subtitle">点选项目进行预览，确认后才会应用</string>
 
-    <!-- Description under the custom animated character name. -->
-    <string name="skins_vigilante_custom_gif_note">独立动态 GIF 自定义角色（循环播放）</string>
+    <!-- Caption above the name of the skin shown in the sticky preview bar. -->
+    <string name="skins_current_preview_label">当前预览</string>
 
-    <!-- Confirm button label of the vigilante preview when no image has been uploaded yet. -->
-    <string name="skins_vigilante_upload_image_first">请先上传图片</string>
+    <!-- Content description of the check badge on the skin card selected in the preview. -->
+    <string name="skins_card_selected_content_description">已选中</string>
 
-    <!-- Heading above the grid of built-in characters. -->
-    <string name="skins_vigilante_builtin_list_title">内置 8 位义警（点击预览）</string>
+    <!-- Label of the nickname input of the custom static character slot on the picker screen. -->
+    <string name="skins_picker_custom_static_nickname_label">静态自定义角色昵称（最多8字）</string>
 
-    <!-- Heading above the custom static PNG character slot. -->
-    <string name="skins_vigilante_custom_static_slot_title">自定义静态角色槽位 (PNG)</string>
+    <!-- Label of the nickname input of the custom animated character slot on the picker screen. -->
+    <string name="skins_picker_custom_gif_nickname_label">动态自定义角色昵称（最多8字）</string>
 
-    <!-- Label of the nickname input of the custom static character slot. -->
-    <string name="skins_vigilante_custom_static_nickname_label">静态角色昵称（最多8字符）</string>
+    <!-- Placeholder shown inside an empty custom nickname input. -->
+    <string name="skins_picker_nickname_placeholder">先填写昵称，也可以稍后修改</string>
 
-    <!-- Label of the upload button of the custom static character slot when nothing is uploaded yet. -->
-    <string name="skins_vigilante_upload_static_button">上传静态 PNG 角色</string>
+    <!-- Title of the upload tile of the custom static character slot. -->
+    <string name="skins_picker_upload_static_title">上传静态自定义角色</string>
 
-    <!-- Label of the upload button of the custom static character slot when a picture already exists. -->
-    <string name="skins_vigilante_replace_static_button">替换静态 PNG 角色</string>
+    <!-- Hint under the custom static character upload tile: size and format. -->
+    <string name="skins_picker_upload_static_subtitle">256×256 · 透明 PNG</string>
 
-    <!-- Heading above the custom animated GIF character slot. -->
-    <string name="skins_vigilante_custom_gif_slot_title">额外自定义动态角色槽位 (GIF)</string>
+    <!-- Title of the upload tile of the custom animated character slot. -->
+    <string name="skins_picker_upload_gif_title">上传动态自定义角色</string>
 
-    <!-- Label of the nickname input of the custom animated character slot. -->
-    <string name="skins_vigilante_custom_gif_nickname_label">动态 GIF 角色昵称（最多8字符）</string>
+    <!-- Hint under the custom animated character upload tile: size, format, size limit and looping. -->
+    <string name="skins_picker_upload_gif_subtitle">256×256 · GIF · 最大5 MB · 循环播放</string>
 
-    <!-- Label of the upload button of the custom animated character slot when nothing is uploaded yet. -->
-    <string name="skins_vigilante_upload_gif_button">上传动态 GIF 角色</string>
+    <!-- Title of the upload tile of the custom obstacle cap. -->
+    <string name="skins_picker_upload_pipe_cap_title">上传障碍端头</string>
 
-    <!-- Label of the upload button of the custom animated character slot when a GIF already exists. -->
-    <string name="skins_vigilante_replace_gif_button">替换动态 GIF 角色</string>
+    <!-- Hint under the obstacle cap upload tile: size, format and upload status. -->
+    <string name="skins_picker_upload_pipe_cap_subtitle">128×256 · 透明 PNG · %1$s</string>
 
-    <!-- Badge on a character card describing an animated GIF character. -->
-    <string name="skins_badge_animated_gif">动态 GIF</string>
+    <!-- Title of the upload tile of the custom obstacle body. -->
+    <string name="skins_picker_upload_pipe_body_title">上传障碍柱身</string>
 
-    <!-- Badge on a character card describing a static PNG character. -->
-    <string name="skins_badge_static_png">静态 PNG</string>
+    <!-- Hint under the obstacle body upload tile: size, format and upload status. -->
+    <string name="skins_picker_upload_pipe_body_subtitle">128×128 · 透明 PNG · %1$s</string>
 
-    <!-- Caption of the obstacle preview panel while a skin is being previewed. -->
-    <string name="skins_obstacle_preview_title">预览障碍拼接效果（需点击确认才正式应用）</string>
+    <!-- Hint under the custom background upload tile: format, recommended and minimum resolution. -->
+    <string name="skins_picker_upload_background_subtitle">PNG · 推荐 2160×1920（9:8）\n最低建议 1080×960</string>
 
-    <!-- Caption of the obstacle preview panel showing which obstacle is currently applied. -->
-    <string name="skins_obstacle_applied_title">当前已应用障碍：%1$s</string>
+    <!-- Caption next to the thumbnail of the custom background while it is being previewed. -->
+    <string name="skins_picker_background_preview_label">自定义背景 · 预览</string>
 
-    <!-- Explanation of how the obstacle cap and body pieces are joined together. -->
-    <string name="skins_obstacle_note">上方使用反向端头连接柱身向上延伸；下方使用正向端头连接柱身向下延伸。</string>
+    <!-- Decorative English kicker of the skin category picker header. -->
+    <string name="skin_category_kicker">PERSONALIZE</string>
 
-    <!-- Confirm button label of the obstacle preview when the cap or the body is still missing. -->
-    <string name="skins_obstacle_upload_both_first">需同时上传端头与柱身</string>
+    <!-- Subtitle of the skin category picker header. -->
+    <string name="skin_category_subtitle">选择想要更换的游戏元素</string>
 
-    <!-- Heading above the list of built-in obstacles. -->
-    <string name="skins_obstacle_builtin_list_title">内置 4 套障碍（点击预览）</string>
-
-    <!-- Heading above the custom obstacle slot. -->
-    <string name="skins_obstacle_custom_slot_title">自定义障碍槽位（端头与柱身分别上传保存）</string>
-
-    <!-- Upload status of the custom obstacle cap when a file has been uploaded. -->
-    <string name="skins_obstacle_cap_uploaded">端头已上传</string>
-
-    <!-- Upload status of the custom obstacle cap when no file has been uploaded. -->
-    <string name="skins_obstacle_cap_missing">端头未上传</string>
-
-    <!-- Upload status of the custom obstacle body when a file has been uploaded. -->
-    <string name="skins_obstacle_body_uploaded">柱身已上传</string>
-
-    <!-- Upload status of the custom obstacle body when no file has been uploaded. -->
-    <string name="skins_obstacle_body_missing">柱身未上传</string>
-
-    <!-- Combined upload status of the custom obstacle: cap status and body status separated by a middle dot. -->
-    <string name="skins_obstacle_upload_status">%1$s · %2$s</string>
-
-    <!-- Label of the upload button of the custom obstacle cap when nothing is uploaded yet. -->
-    <string name="skins_obstacle_upload_cap_button">上传自定义障碍端头</string>
-
-    <!-- Label of the upload button of the custom obstacle cap when a picture already exists. -->
-    <string name="skins_obstacle_replace_cap_button">替换自定义障碍端头</string>
-
-    <!-- Label of the upload button of the custom obstacle body when nothing is uploaded yet. -->
-    <string name="skins_obstacle_upload_body_button">上传自定义障碍柱身</string>
-
-    <!-- Label of the upload button of the custom obstacle body when a picture already exists. -->
-    <string name="skins_obstacle_replace_body_button">替换自定义障碍柱身</string>
-
-    <!-- Caption of the background preview panel while a skin is being previewed. -->
-    <string name="skins_background_preview_title">预览背景（需点击确认才正式应用）</string>
-
-    <!-- Caption of the background preview panel showing which background is currently applied. -->
-    <string name="skins_background_applied_title">当前已应用背景：%1$s</string>
-
-    <!-- Note shown under a background preview: the asset's own remark plus a promise that the original file was not modified. -->
-    <string name="skins_background_note">素材说明：%1$s（已保持原始素材未修改）</string>
-
-    <!-- Confirm button label of the background preview when no image has been uploaded yet. -->
-    <string name="skins_background_upload_first">请先上传背景</string>
-
-    <!-- Label of the button that switches the game back to the 1st built-in background. -->
-    <string name="skins_background_restore_default_button">恢复默认背景（01号）</string>
-
-    <!-- Heading above the grid of built-in backgrounds. -->
-    <string name="skins_background_builtin_list_title">内置 8 张背景（点击预览）</string>
-
-    <!-- Heading above the custom background slot. -->
-    <string name="skins_background_custom_slot_title">自定义背景槽位 (PNG)</string>
-
-    <!-- Status of the custom background card when a custom picture has been uploaded. -->
-    <string name="skins_background_custom_uploaded">已上传（点击预览）</string>
-
-    <!-- Status of the custom background card when no custom picture has been uploaded yet. -->
-    <string name="skins_background_custom_missing">尚未上传自定义背景</string>
-
-    <!-- Label of the upload button of the custom background slot when nothing is uploaded yet. -->
-    <string name="skins_background_upload_button">上传自定义背景 PNG</string>
-
-    <!-- Label of the upload button of the custom background slot when a picture already exists. -->
-    <string name="skins_background_replace_button">替换自定义背景 PNG</string>
+    <!-- Line on a skin category card naming the skin currently applied to that category. -->
+    <string name="skin_category_selected_format">已选择：%1$s</string>
 
     <!-- ============================================================ -->
     <!-- Settings screen                                               -->
-    <!-- ============================================================ -->
 
     <!-- Title of the settings screen and of the home screen button that opens it. -->
     <string name="settings_title">设置</string>
 
-    <!-- Credit line for the artist who drew the in-game artwork. -->
-    <string name="settings_attribution_art">美术素材绘制：小红书 <xliff:g id="artist_handle" example="@画加_零度制作">@画加_零度制作</xliff:g></string>
+    <!-- Section heading of the difficulty block on the settings screen. -->
+    <string name="settings_difficulty_section_title">游戏难度</string>
 
-    <!-- Credit line for the tooling that produced the game. -->
-    <string name="settings_attribution_dev">游戏制作：GPT（AI 协助）</string>
+    <!-- Section heading of the audio block on the settings screen. -->
+    <string name="settings_audio_section_title">声音</string>
 
-    <!-- Section heading of the background music panel. -->
-    <string name="settings_bgm_section_title">背景音乐 (BGM)</string>
+    <!-- Decorative English kicker of the settings screen header. -->
+    <string name="settings_kicker">PREFERENCES</string>
 
-    <!-- Music status line shown while a user-uploaded track is the active background music. -->
-    <string name="settings_bgm_current_custom">当前音乐：<xliff:g id="file_name" example="my_song.mp3">%1$s</xliff:g>（自定义）</string>
+    <!-- Subtitle of the settings screen header. -->
+    <string name="settings_subtitle">调整背景音乐与各类游戏音效</string>
+
+    <!-- Credit line for the artist who drew the in-game artwork, short form without the label. -->
+    <string name="settings_attribution_art_short">小红书/画加：零度制作</string>
+
+    <!-- Credit line for the tooling that produced the game, with the full disclaimer. -->
+    <string name="settings_attribution_dev_detail">游戏制作：GPT（AI 仅协助制作代码，美术资源人画的，音效免费的）</string>
+
+    <!-- Label of the background music on/off toggle row. -->
+    <string name="settings_bgm_toggle_label">背景音乐</string>
+
+    <!-- Label of the background music volume slider. -->
+    <string name="settings_bgm_volume_title">背景音乐音量</string>
+
+    <!-- Status line of an uploaded custom audio file; the placeholder is the file name. -->
+    <string name="settings_audio_status_current">当前：%1$s</string>
 
     <!-- Music status line shown while the bundled default track is the active background music. -->
-    <string name="settings_bgm_current_default">当前音乐：<xliff:g id="default_bgm_file" example="bgm_main.mp3">bgm_main.mp3</xliff:g>（默认）</string>
+    <string name="settings_bgm_status_default">当前使用游戏默认音乐</string>
 
-    <!-- Label of the switch that turns background music on and off. -->
-    <string name="settings_bgm_switch_label">背景音乐开关</string>
+    <!-- Format and duration hint under the custom background music block. -->
+    <string name="settings_bgm_spec_hint">MP3 / WAV / OGG · 10 秒～5 分钟</string>
 
-    <!-- Volume label of the background music slider, with the current volume as a percentage. -->
-    <string name="settings_bgm_volume_label">背景音乐音量：<xliff:g id="percent" example="55">%1$d</xliff:g>%%</string>
+    <!-- Label of the button that goes back to the bundled background music, short form. -->
+    <string name="settings_restore_default_bgm_short">恢复默认音乐</string>
 
-    <!-- Label of the button that goes back to the bundled background music. -->
-    <string name="settings_restore_default_bgm_button">恢复默认背景音乐 (<xliff:g id="default_bgm_file" example="bgm_main.mp3">bgm_main.mp3</xliff:g>)</string>
+    <!-- Title of the custom jump sound effect block. -->
+    <string name="settings_jump_sfx_title">跳跃音效（全局）</string>
 
-    <!-- Label of the button that opens the file picker for a custom background music track. -->
-    <string name="settings_upload_custom_bgm_button">上传自定义背景音乐</string>
+    <!-- Status line of the jump sound effect block while the default clip is used. -->
+    <string name="settings_jump_sfx_status_default">当前使用默认跳跃音效</string>
 
-    <!-- Section heading of the sound effects panel. -->
-    <string name="settings_sfx_section_title">游戏音效 (SFX)</string>
+    <!-- Title of the custom crash sound effect block. -->
+    <string name="settings_crash_sfx_title">撞墙音效（全局）</string>
 
-    <!-- Description under the sound effects heading listing the five kinds of sound effect. -->
-    <string name="settings_sfx_description">包含 5 类独立音效：飞行、得分、碰撞、游戏结束、界面按钮。</string>
+    <!-- Status line of the crash sound effect block while the default clip is used. -->
+    <string name="settings_crash_sfx_status_default">当前使用默认撞墙音效</string>
 
-    <!-- Label of the switch that turns sound effects on and off. -->
-    <string name="settings_sfx_switch_label">游戏音效开关</string>
+    <!-- Format, duration and scope hint under both sound effect blocks. -->
+    <string name="settings_sfx_spec_hint">MP3 / WAV / OGG · 0.1～3 秒；替换后对所有角色生效</string>
 
-    <!-- Volume label of the sound effects slider, with the current volume as a percentage. -->
-    <string name="settings_sfx_volume_label">游戏音效音量：<xliff:g id="percent" example="90">%1$d</xliff:g>%%</string>
+    <!-- Label of the button that restores the bundled jump sound effect. -->
+    <string name="settings_restore_default_jump_sfx">恢复默认跳跃音效</string>
 
-    <!-- Label of the button that plays the UI button sound effect as a preview. -->
-    <string name="settings_test_sfx_button">试听界面按钮音效</string>
+    <!-- Label of the button that restores the bundled crash sound effect. -->
+    <string name="settings_restore_default_crash_sfx">恢复默认撞墙音效</string>
+
+    <!-- Label of the switch that turns the remaining sound effects (buttons, game over) on and off. -->
+    <string name="settings_other_sfx_switch_label">其他游戏音效（按钮、结束）</string>
+
+    <!-- Label of the sound effects volume slider. -->
+    <string name="settings_sfx_volume_title">游戏音效音量</string>
+
+    <!-- Label of the master volume slider. -->
+    <string name="settings_master_volume_title">总音量</string>
+
+    <!-- Text of a switch that is currently on. -->
+    <string name="settings_switch_on">开启</string>
+
+    <!-- Text of a switch that is currently off. -->
+    <string name="settings_switch_off">关闭</string>
+
+    <!-- Label of the upload button of a custom audio block. -->
+    <string name="settings_upload_button">上传</string>
+
+    <!-- Confirm dialog title shown before replacing the jump sound effect. -->
+    <string name="settings_confirm_jump_sfx_title">确认更换跳跃音效</string>
+
+    <!-- Confirm dialog title shown before replacing the crash sound effect. -->
+    <string name="settings_confirm_crash_sfx_title">确认更换撞墙音效</string>
 
     <!-- ============================================================ -->
     <!-- Custom asset upload specs, previews and validation errors      -->
-    <!-- ============================================================ -->
-
-    <!-- Title card of an upload spec block: the asset slot name followed by "upload spec". -->
-    <string name="asset_spec_card_title">%1$s · 上传规格要求</string>
-
-    <!-- Spec line describing which file formats are accepted for the asset slot. -->
-    <string name="asset_spec_format_line">• 文件格式：%1$s</string>
-
-    <!-- Spec line describing the required pixel size of the asset slot. -->
-    <string name="asset_spec_size_line">• 尺寸要求：%1$s</string>
-
-    <!-- Spec line describing the required aspect ratio of the asset slot. -->
-    <string name="asset_spec_ratio_line">• 比例要求：%1$s</string>
-
-    <!-- One bullet of the extra tips listed under an upload spec block. -->
-    <string name="asset_spec_note_line">• %1$s</string>
 
     <!-- Title of the dialog shown when an uploaded image failed validation. -->
     <string name="asset_validation_failed_title">素材校验未通过</string>
@@ -479,15 +462,6 @@
     <!-- Container format and duration of the validated audio upload, separated by a middle dot. -->
     <string name="asset_audio_format_and_duration">"格式：%1$s  ·  时长：%2$s"</string>
 
-    <!-- Explanation that confirming the dialog switches the music right away and persists it. -->
-    <string name="asset_audio_confirm_hint">确认后将立即切换为该音乐并持久化保存。</string>
-
-    <!-- Reassurance shown when an audio upload is rejected: the previous music settings stay. -->
-    <string name="asset_audio_existing_kept">原有背景音乐设置保持不变。</string>
-
-    <!-- Label of the dialog button that accepts the audio upload and plays it immediately. -->
-    <string name="asset_audio_confirm_button">确认并立即播放</string>
-
     <!-- Slot title of the custom static character PNG upload. -->
     <string name="asset_slot_character_png_title">自定义静态角色 (PNG)</string>
 
@@ -506,125 +480,8 @@
     <!-- Slot title of the custom background music upload. -->
     <string name="asset_slot_bgm_title">自定义背景音乐</string>
 
-    <!-- Format rule of a slot that accepts PNG only and rejects other picture formats. -->
-    <string name="asset_slot_format_png_only_full">仅支持 PNG 格式（不支持 JPG、JPEG、WEBP 或 GIF）</string>
-
-    <!-- Format rule of a slot that accepts PNG and nothing else. -->
-    <string name="asset_slot_format_png_only">仅支持 PNG 格式</string>
-
-    <!-- Format rule of the animated character slot. -->
-    <string name="asset_slot_format_gif_only">仅支持动态 GIF 格式（不支持 PNG、JPG、JPEG、WEBP 或视频）</string>
-
-    <!-- Format rule of the background music slot. -->
-    <string name="asset_slot_format_audio">支持 MP3、WAV、OGG 格式</string>
-
-    <!-- Size rule of the 1:1 slots that must be 256 by 256 pixels. -->
-    <string name="asset_slot_size_256x256">256 × 256 px</string>
-
-    <!-- Size rule of the animated character slot, including the recommended file size limit. -->
-    <string name="asset_slot_size_256x256_gif">256 × 256 px（建议 ≤ 5 MB）</string>
-
-    <!-- Size rule of the obstacle cap slot. -->
-    <string name="asset_slot_size_128x256">128 × 256 px</string>
-
-    <!-- Size rule of the obstacle body slot. -->
-    <string name="asset_slot_size_128x128">128 × 128 px</string>
-
-    <!-- Size rule of the background slot, with the recommended and minimum resolutions. -->
-    <string name="asset_slot_size_background">推荐 2160 × 1920 px，最低建议 1080 × 960 px（建议 ≤ 10 MB）</string>
-
-    <!-- Size rule of the background music slot, given as an allowed duration range. -->
-    <string name="asset_slot_size_bgm">音频时长：10 秒至 5 分钟</string>
-
-    <!-- Ratio rule of the square slots. -->
-    <string name="asset_slot_ratio_square">1:1 正方形</string>
-
-    <!-- Ratio rule of the obstacle cap slot, which is twice as tall as wide. -->
-    <string name="asset_slot_ratio_tall">1:2 竖向比例</string>
-
-    <!-- Ratio rule of the background slot. -->
-    <string name="asset_slot_ratio_background">9:8 比例</string>
-
-    <!-- Ratio rule of the background music slot. -->
-    <string name="asset_slot_ratio_playable">可正常解码播放</string>
-
-    <!-- Tip 1 of the custom static character slot: prefer a transparent background. -->
-    <string name="asset_slot_character_png_note_1">推荐使用透明背景 PNG 图片</string>
-
-    <!-- Tip 2 of the custom static character slot: keep the subject centred. -->
-    <string name="asset_slot_character_png_note_2">角色主体应完整居中，避免贴近边缘或被切掉头/身体</string>
-
-    <!-- Tip 3 of the custom static character slot: no extra background, text or other characters. -->
-    <string name="asset_slot_character_png_note_3">不要上传带多余背景、文字或其他角色的图片</string>
-
-    <!-- Tip 4 of the custom static character slot: the game never stretches or crops the image. -->
-    <string name="asset_slot_character_png_note_4">游戏中将保持原始比例，不会擅自拉伸或裁切</string>
-
-    <!-- Tip 5 of the custom static character slot: it does not replace any built-in character. -->
-    <string name="asset_slot_character_png_note_5">使用独立静态槽位，不影响 8 个内置角色和动态 GIF 角色</string>
-
-    <!-- Tip 1 of the custom animated character slot: prefer a transparent background. -->
-    <string name="asset_slot_character_gif_note_1">推荐使用透明背景动态 GIF</string>
-
-    <!-- Tip 2 of the custom animated character slot: keep the subject centred. -->
-    <string name="asset_slot_character_gif_note_2">动画主体应完整居中，避免贴边或被裁切</string>
-
-    <!-- Tip 3 of the custom animated character slot: at least two decodable frames. -->
-    <string name="asset_slot_character_gif_note_3">必须包含至少 2 帧动画并能正常解码循环播放</string>
-
-    <!-- Tip 4 of the custom animated character slot: the frame order and delays are preserved. -->
-    <string name="asset_slot_character_gif_note_4">严格保留原 GIF 的帧顺序与帧间隔，不擅自加速或删帧</string>
-
-    <!-- Tip 5 of the custom animated character slot: it does not replace any built-in character. -->
-    <string name="asset_slot_character_gif_note_5">使用独立动态槽位，不影响 8 个内置角色和静态 PNG 角色</string>
-
-    <!-- Tip 1 of the obstacle cap slot: transparent background and the shared 128px width. -->
-    <string name="asset_slot_pipe_cap_note_1">优先使用透明背景，端头宽度必须为 128px 与柱身一致</string>
-
-    <!-- Tip 2 of the obstacle cap slot: upload the cap on its own, not the whole pipe. -->
-    <string name="asset_slot_pipe_cap_note_2">必须上传单独的障碍端头图片，不能上传完整长柱</string>
-
-    <!-- Tip 3 of the obstacle cap slot: the cap must point upwards. -->
-    <string name="asset_slot_pipe_cap_note_3">上传前请确认朝上端头方向正确（上方障碍将自动垂直翻转）</string>
-
-    <!-- Tip 4 of the obstacle cap slot: the bottom of the cap must line up with the body. -->
-    <string name="asset_slot_pipe_cap_note_4">端头底部需能与柱身顶部准确对齐拼接</string>
-
-    <!-- Tip 1 of the obstacle body slot: transparent background and the shared 128px width. -->
-    <string name="asset_slot_pipe_body_note_1">优先使用透明背景，柱身宽度必须为 128px 与端头一致</string>
-
-    <!-- Tip 2 of the obstacle body slot: upload the body on its own, not the whole pipe. -->
-    <string name="asset_slot_pipe_body_note_2">必须上传单独的柱身图片，不能上传完整障碍</string>
-
-    <!-- Tip 3 of the obstacle body slot: the texture must tile vertically. -->
-    <string name="asset_slot_pipe_body_note_3">柱身图片必须能够上下重复平铺，顶部与底部需无缝衔接</string>
-
-    <!-- Tip 4 of the obstacle body slot: the game never stretches the body horizontally. -->
-    <string name="asset_slot_pipe_body_note_4">游戏中保持原始像素比例，不会横向拉伸</string>
-
-    <!-- Tip 1 of the background slot: the image scrolls from right to left at its own ratio. -->
-    <string name="asset_slot_background_note_1">游戏中保持原始比例从右向左持续滚动循环</string>
-
-    <!-- Tip 2 of the background slot: the left and right edges should connect seamlessly. -->
-    <string name="asset_slot_background_note_2">如需无缝衔接，请确保图片最左与最右边缘能自然接续</string>
-
-    <!-- Tip 3 of the background slot: avoid subjects touching the left or right edge. -->
-    <string name="asset_slot_background_note_3">不要上传主体紧贴左右边缘的图片</string>
-
-    <!-- Tip 4 of the background slot: a seam is reported, the original file is never modified. -->
-    <string name="asset_slot_background_note_4">若左右边缘无法自然无缝循环，上传检测将明确提示，不会擅自修改原图</string>
-
-    <!-- Tip 1 of the background music slot: the file name and exact duration are shown before confirming. -->
-    <string name="asset_slot_bgm_note_1">上传后将显示文件名与准确时长，确认后立即切换播放并保存</string>
-
-    <!-- Tip 2 of the background music slot: the bundled track can be restored at any time. -->
-    <string name="asset_slot_bgm_note_2">支持随时恢复默认背景音乐 <xliff:g id="default_bgm_file" example="bgm_main.mp3">bgm_main.mp3</xliff:g></string>
-
     <!-- Warning shown when the left and right edges of a background do not match, which may produce a seam while scrolling. -->
     <string name="asset_background_seamless_warning">提示：检测到该背景图左右边缘像素差异较大（约 <xliff:g id="percent" example="23">%1$d</xliff:g>%% 行不连续），滚动循环时可能出现接缝。游戏不会擅自裁切或修改您的原图，如希望完全无缝，建议在绘图工具中处理左右首尾衔接。</string>
-
-    <!-- Validation error: the picked image could not be read or is larger than the 20 MB limit. -->
-    <string name="asset_error_image_unreadable_message">无法读取所选文件，或文件体积超过 20 MB 上限。</string>
 
     <!-- Suggestion paired with the unreadable-image error. -->
     <string name="asset_error_image_unreadable_suggestion">请重新选择本地存储中的有效图片文件。</string>
@@ -719,9 +576,6 @@
     <!-- Suggestion paired with the GIF-not-animated error. -->
     <string name="asset_error_gif_not_animated_suggestion">请上传包含 2 帧及以上动画的动态 GIF 文件；若是静态角色请使用静态 PNG 入口。</string>
 
-    <!-- Validation error: the picked audio file could not be read or is larger than the 20 MB limit. -->
-    <string name="asset_error_audio_unreadable_message">无法读取所选音频文件，或文件体积超过 20 MB 上限。</string>
-
     <!-- Suggestion paired with the unreadable-audio error. -->
     <string name="asset_error_audio_unreadable_suggestion">请重新选择有效的 MP3、WAV 或 OGG 音频文件。</string>
 
@@ -737,9 +591,6 @@
     <!-- Suggestion paired with the audio decode error. -->
     <string name="asset_error_audio_decode_failed_suggestion">请确认文件可正常播放后再上传。</string>
 
-    <!-- Validation error: the audio clip is shorter than 10 seconds or longer than 5 minutes. -->
-    <string name="asset_error_audio_duration_message">音频时长不符合要求（当前约 <xliff:g id="seconds" example="4">%1$d</xliff:g> 秒）。</string>
-
     <!-- Suggestion paired with the audio-duration error. -->
     <string name="asset_error_audio_duration_suggestion">背景音乐时长必须在 10 秒至 5 分钟（300 秒）之间。</string>
 
@@ -748,5 +599,29 @@
 
     <!-- Suggestion paired with the audio parse error. -->
     <string name="asset_error_audio_parse_failed_suggestion">请重新导出标准 MP3、WAV 或 OGG 文件。</string>
+
+    <!-- Validation error: the picked image could not be read. -->
+    <string name="asset_error_image_unreadable_short_message">无法读取所选文件。</string>
+
+    <!-- Validation error: the picked audio file could not be read. -->
+    <string name="asset_error_audio_unreadable_short_message">无法读取所选音频文件。</string>
+
+    <!-- Validation error: the audio clip is outside the allowed duration range, given with one decimal place. -->
+    <string name="asset_error_audio_duration_seconds_message">音频时长不符合要求（当前约 %1$s 秒）。</string>
+
+    <!-- Suggestion paired with the sound-effect duration error. -->
+    <string name="asset_error_audio_sfx_duration_suggestion">音效时长必须在 0.1 秒至 3 秒之间。</string>
+
+    <!-- Generic title of the audio upload dialog when the caller passes no specific title. -->
+    <string name="asset_audio_confirm_title_default">确认更换音频</string>
+
+    <!-- Short explanation that confirming the dialog switches the audio right away. -->
+    <string name="asset_audio_confirm_hint_short">确认后将立即切换并保存。</string>
+
+    <!-- Reassurance shown when an audio upload is rejected: every previous audio setting stays. -->
+    <string name="asset_audio_existing_kept_short">原有音频设置保持不变。</string>
+
+    <!-- Duration of a validated audio clip shorter than ten seconds, with one decimal place. -->
+    <string name="asset_audio_duration_seconds_short"><xliff:g id="seconds" example="1.5">%1$s</xliff:g> 秒</string>
 
 </resources>
